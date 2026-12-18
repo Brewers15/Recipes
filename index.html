@@ -761,7 +761,7 @@
       const statusEl = document.getElementById('urlStatus');
       if (!targetUrl) return;
 
-      const customWorker = localStorage.getItem('recipeWorkerUrl') || '';
+      const customWorker = localStorage.getItem('recipeWorkerUrl') || 'https://recipe-proxy.haugenmd15.workers.dev/?url=';
       const proxies = customWorker
         ? [{ name: 'Custom Worker', build: (u) => customWorker + encodeURIComponent(u), json: false }]
         : [
