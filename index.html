@@ -173,7 +173,6 @@
         <div class="w-9 shrink-0"></div>
       </div>
 
-      <!-- 2x2 Grid on mobile, 4-col on desktop -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-3 bg-cream-50 border-b border-cream-200 shrink-0">
         <button onclick="switchAddTab('url')" id="tab-url" class="py-2 px-2 rounded-full text-xs font-semibold bg-sage-600 text-white truncate">Website URL</button>
         <button onclick="switchAddTab('text')" id="tab-text" class="py-2 px-2 rounded-full text-xs font-semibold bg-cream-200 text-sage-800 truncate">Paste Gemini / Text</button>
@@ -182,7 +181,6 @@
       </div>
 
       <div class="p-4 overflow-y-auto flex-1 space-y-4">
-        <!-- URL Tab -->
         <div id="panel-url" class="space-y-3">
           <label class="block text-xs font-bold uppercase tracking-wide text-sage-700">Recipe Website URL</label>
           <input id="importUrlInput" type="url" placeholder="https://www.recipegirl.com/..." class="w-full bg-white border border-cream-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400" />
@@ -193,7 +191,6 @@
           <p class="text-[11px] text-sage-500">Uses your private Cloudflare Worker by default, with a free CORS proxy fallback chain if needed.</p>
         </div>
 
-        <!-- Text / Gemini Tab -->
         <div id="panel-text" class="hidden space-y-3">
           <label class="block text-xs font-bold uppercase tracking-wide text-sage-700">Paste Recipe from Gemini or Web</label>
           <textarea id="importTextInput" rows="8" placeholder="Paste the full recipe here (title, prep time, ingredients, directions)..." class="w-full bg-white border border-cream-300 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400"></textarea>
@@ -202,7 +199,6 @@
           </button>
         </div>
 
-        <!-- Paprika Import Tab -->
         <div id="panel-paprika" class="hidden space-y-3">
           <label class="block text-xs font-bold uppercase tracking-wide text-sage-700">Upload .paprikarecipes Export</label>
           <div class="bg-white border-2 border-dashed border-cream-300 rounded-xl p-5 text-center space-y-2">
@@ -215,7 +211,6 @@
           <p id="paprikaStatus" class="text-xs text-sage-700"></p>
         </div>
 
-        <!-- Manual / Review Form Tab -->
         <div id="panel-manual" class="hidden space-y-3">
           <input id="editId" type="hidden" />
           <input id="editCollection" type="hidden" value="recipes" />
@@ -1072,95 +1067,14 @@
       await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
     };
 
-    // Extracts the actual embedded cookie photo object with a safety timeout so it never hangs
-    async function extractCookiePhoto(page) {
-      try {
-        const ops = await page.getOperatorList();
-        const OPS = pdfjsLib.OPS;
-        let bestImg = null;
-        let bestArea = 0;
-
-        for (let i = 0; i < ops.fnArray.length; i++) {
-          const fn = ops.fnArray[i];
-          if (fn === OPS.paintImageXObject || fn === OPS.paintJpegXObject) {
-            const name = ops.argsArray[i][0];
-            if (!name) continue;
-
-            const img = await new Promise((resolve) => {
-              let done = false;
-              const timer = setTimeout(() => {
-                if (!done) { done = true; resolve(null); }
-              }, 600);
-              try {
-                page.objs.get(name, (obj) => {
-                  if (!done) { done = true; clearTimeout(timer); resolve(obj || null); }
-                });
-              } catch {
-                if (!done) { done = true; clearTimeout(timer); resolve(null); }
-              }
-            });
-
-            if (!img || !img.width || !img.height) continue;
-
-            const w = img.width;
-            const h = img.height;
-            const area = w * h;
-            const ratio = w / h;
-            if (w < 120 || h < 120) continue;
-            if (ratio > 2.2 || ratio < 0.45) continue;
-            if (area > bestArea) {
-              bestArea = area;
-              bestImg = img;
-            }
-          }
-        }
-
-        if (!bestImg) return '';
-
-        const srcCanvas = document.createElement('canvas');
-        srcCanvas.width = bestImg.width;
-        srcCanvas.height = bestImg.height;
-        const srcCtx = srcCanvas.getContext('2d');
-
-        if (bestImg.bitmap) {
-          srcCtx.drawImage(bestImg.bitmap, 0, 0);
-        } else if (bestImg.data) {
-          const imgData = srcCtx.createImageData(bestImg.width, bestImg.height);
-          const expectedRgba = bestImg.width * bestImg.height * 4;
-          if (bestImg.data.length === expectedRgba) {
-            imgData.data.set(bestImg.data);
-          } else {
-            let p = 0;
-            for (let j = 0; j < bestImg.data.length; j += 3) {
-              imgData.data[p++] = bestImg.data[j];
-              imgData.data[p++] = bestImg.data[j + 1];
-              imgData.data[p++] = bestImg.data[j + 2];
-              imgData.data[p++] = 255;
-            }
-          }
-          srcCtx.putImageData(imgData, 0, 0);
-        } else {
-          return '';
-        }
-
-        const target = 240;
-        const out = document.createElement('canvas');
-        out.width = target;
-        out.height = target;
-        const outCtx = out.getContext('2d');
-        outCtx.fillStyle = '#ffffff';
-        outCtx.fillRect(0, 0, target, target);
-
-        const fit = Math.max(target / srcCanvas.width, target / srcCanvas.height);
-        const dw = srcCanvas.width * fit;
-        const dh = srcCanvas.height * fit;
-        outCtx.drawImage(srcCanvas, (target - dw) / 2, (target - dh) / 2, dw, dh);
-
-        return out.toDataURL('image/jpeg', 0.78);
-      } catch (e) {
-        console.warn('Image extract skipped:', e);
-        return '';
-      }
+    async function renderPageThumbnail(page) {
+      const viewport = page.getViewport({ scale: 0.75 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return canvas.toDataURL('image/jpeg', 0.62);
     }
 
     async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
@@ -1245,7 +1159,7 @@
           }
 
           if (ingredients.length >= 2) {
-            const image = await extractCookiePhoto(page);
+            const image = await renderPageThumbnail(page);
             await addDoc(cookieBooksColRef, {
               title,
               year: String(year),
