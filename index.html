@@ -1072,7 +1072,7 @@
       await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
     };
 
-    // Extracts the actual embedded cookie photo object directly from the PDF page
+    // Extracts the actual embedded cookie photo object with a safety timeout so it never hangs
     async function extractCookiePhoto(page) {
       try {
         const ops = await page.getOperatorList();
@@ -1084,16 +1084,24 @@
           const fn = ops.fnArray[i];
           if (fn === OPS.paintImageXObject || fn === OPS.paintJpegXObject) {
             const name = ops.argsArray[i][0];
+            if (!name) continue;
+
             const img = await new Promise((resolve) => {
+              let done = false;
+              const timer = setTimeout(() => {
+                if (!done) { done = true; resolve(null); }
+              }, 600);
               try {
-                page.objs.get(name, (obj) => resolve(obj || null));
+                page.objs.get(name, (obj) => {
+                  if (!done) { done = true; clearTimeout(timer); resolve(obj || null); }
+                });
               } catch {
-                resolve(null);
+                if (!done) { done = true; clearTimeout(timer); resolve(null); }
               }
             });
+
             if (!img || !img.width || !img.height) continue;
 
-            // Skip tiny icons/logos and giant full-page scanned backgrounds
             const w = img.width;
             const h = img.height;
             const area = w * h;
@@ -1122,7 +1130,6 @@
           if (bestImg.data.length === expectedRgba) {
             imgData.data.set(bestImg.data);
           } else {
-            // Convert RGB -> RGBA
             let p = 0;
             for (let j = 0; j < bestImg.data.length; j += 3) {
               imgData.data[p++] = bestImg.data[j];
@@ -1136,7 +1143,6 @@
           return '';
         }
 
-        // Fit centered inside a crisp 240x240 JPEG thumbnail
         const target = 240;
         const out = document.createElement('canvas');
         out.width = target;
@@ -1170,85 +1176,89 @@
 
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         statusEl.textContent = `Parsing page ${pageNum} of ${pdf.numPages}...`;
-        const page = await pdf.getPage(pageNum);
-        const textContent = await page.getTextContent();
+        try {
+          const page = await pdf.getPage(pageNum);
+          const textContent = await page.getTextContent();
 
-        const lineObjs = [];
-        let lastY = null;
-        let currentText = '';
-        let currentMaxFont = 0;
+          const lineObjs = [];
+          let lastY = null;
+          let currentText = '';
+          let currentMaxFont = 0;
 
-        for (const item of textContent.items) {
-          const str = (item.str || '').trim();
-          if (!str) continue;
-          const y = Math.round(item.transform[5]);
-          const fontSize = Math.abs(item.transform[0] || item.height || 0);
+          for (const item of textContent.items) {
+            const str = (item.str || '').trim();
+            if (!str) continue;
+            const y = Math.round(item.transform[5]);
+            const fontSize = Math.abs(item.transform[0] || item.height || 0);
 
-          if (lastY !== null && Math.abs(y - lastY) > 6) {
-            if (currentText.trim()) {
-              lineObjs.push({ text: currentText.trim(), fontSize: currentMaxFont });
+            if (lastY !== null && Math.abs(y - lastY) > 6) {
+              if (currentText.trim()) {
+                lineObjs.push({ text: currentText.trim(), fontSize: currentMaxFont });
+              }
+              currentText = str;
+              currentMaxFont = fontSize;
+            } else {
+              currentText += (currentText ? ' ' : '') + str;
+              if (fontSize > currentMaxFont) currentMaxFont = fontSize;
             }
-            currentText = str;
-            currentMaxFont = fontSize;
-          } else {
-            currentText += (currentText ? ' ' : '') + str;
-            if (fontSize > currentMaxFont) currentMaxFont = fontSize;
+            lastY = y;
           }
-          lastY = y;
-        }
-        if (currentText.trim()) {
-          lineObjs.push({ text: currentText.trim(), fontSize: currentMaxFont });
-        }
-
-        const pageText = lineObjs.map(l => l.text).join('\n');
-        if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
-        if (lineObjs.length < 6) continue;
-
-        const isJunkLine = (t) =>
-          /^[\d\s\-–—|/]+$/.test(t) ||
-          /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
-          t.length < 3;
-
-        const candidateTitleLines = lineObjs.filter(l => !isJunkLine(l.text) && l.text.length < 70);
-        const maxFont = candidateTitleLines.length
-          ? Math.max(...candidateTitleLines.map(l => l.fontSize))
-          : 0;
-
-        const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
-        const title = titleLineObjs.length
-          ? titleLineObjs.slice(0, 2).map(l => l.text).join(' ')
-          : (candidateTitleLines[0]?.text || `Cookie Recipe (p. ${pageNum})`);
-
-        const titleSet = new Set(titleLineObjs.slice(0, 2).map(l => l.text));
-        const ingredients = [];
-        const directions = [];
-        let inDir = false;
-
-        for (const obj of lineObjs) {
-          const line = obj.text;
-          if (titleSet.has(line) || isJunkLine(line)) continue;
-          if (/^(directions|instructions|method|preheat|heat oven|in a (large|medium|small) bowl|cream butter)/i.test(line)) {
-            inDir = true;
+          if (currentText.trim()) {
+            lineObjs.push({ text: currentText.trim(), fontSize: currentMaxFont });
           }
-          if (inDir) {
-            directions.push(line);
-          } else if (line.length < 110 && !/^(yield|makes|prep|bake)/i.test(line)) {
-            ingredients.push(line);
-          }
-        }
 
-        if (ingredients.length >= 2) {
-          const image = await extractCookiePhoto(page);
-          await addDoc(cookieBooksColRef, {
-            title,
-            year: String(year),
-            sourceUrl,
-            image,
-            ingredients,
-            directions: directions.length ? directions : [pageText],
-            createdAtMs: Date.now()
-          });
-          savedCount++;
+          const pageText = lineObjs.map(l => l.text).join('\n');
+          if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
+          if (lineObjs.length < 6) continue;
+
+          const isJunkLine = (t) =>
+            /^[\d\s\-–—|/]+$/.test(t) ||
+            /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
+            t.length < 3;
+
+          const candidateTitleLines = lineObjs.filter(l => !isJunkLine(l.text) && l.text.length < 70);
+          const maxFont = candidateTitleLines.length
+            ? Math.max(...candidateTitleLines.map(l => l.fontSize))
+            : 0;
+
+          const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
+          const title = titleLineObjs.length
+            ? titleLineObjs.slice(0, 2).map(l => l.text).join(' ')
+            : (candidateTitleLines[0]?.text || `Cookie Recipe (p. ${pageNum})`);
+
+          const titleSet = new Set(titleLineObjs.slice(0, 2).map(l => l.text));
+          const ingredients = [];
+          const directions = [];
+          let inDir = false;
+
+          for (const obj of lineObjs) {
+            const line = obj.text;
+            if (titleSet.has(line) || isJunkLine(line)) continue;
+            if (/^(directions|instructions|method|preheat|heat oven|in a (large|medium|small) bowl|cream butter)/i.test(line)) {
+              inDir = true;
+            }
+            if (inDir) {
+              directions.push(line);
+            } else if (line.length < 110 && !/^(yield|makes|prep|bake)/i.test(line)) {
+              ingredients.push(line);
+            }
+          }
+
+          if (ingredients.length >= 2) {
+            const image = await extractCookiePhoto(page);
+            await addDoc(cookieBooksColRef, {
+              title,
+              year: String(year),
+              sourceUrl,
+              image,
+              ingredients,
+              directions: directions.length ? directions : [pageText],
+              createdAtMs: Date.now()
+            });
+            savedCount++;
+          }
+        } catch (pageErr) {
+          console.warn(`Skipped page ${pageNum}:`, pageErr);
         }
       }
 
