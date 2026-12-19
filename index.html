@@ -112,6 +112,12 @@
       <option value="2023">2023 Cookie Book</option>
       <option value="2022">2022 Cookie Book</option>
     </select>
+    <button id="cookieFilterMadeBtn" onclick="toggleCookieStatusFilter('made')" class="shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition">
+      ✓ Made
+    </button>
+    <button id="cookieFilterLikedBtn" onclick="toggleCookieStatusFilter('liked')" class="shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition">
+      ★ Liked
+    </button>
     <button onclick="openCookieImportModal()" class="shrink-0 bg-sage-700 text-cream-50 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition">
       + Import Book PDF
     </button>
@@ -355,6 +361,8 @@
     let recipes = [];
     let cookieRecipes = [];
     let activeTag = 'All';
+    let cookieFilterMade = false;
+    let cookieFilterLiked = false;
     let currentRecipe = null;
     let currentCollection = 'recipes';
     let currentScale = 1;
@@ -407,6 +415,84 @@
       return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
+    function isSubmittedByLine(str = '') {
+      const collapsed = str.replace(/\s+/g, '').toLowerCase();
+      return collapsed.includes('submittedby');
+    }
+
+    function isCookieStopLine(str = '') {
+      const t = (str || '').trim();
+      if (!t) return false;
+      if (isSubmittedByLine(t)) return true;
+      if (/^(power\s+plant|our\s+plant|line\s+mechanic|we\s+energies\s+is|customer\s+service\s+rep)/i.test(t)) return true;
+      return false;
+    }
+
+    function isDirectionStartLine(str = '') {
+      const t = (str || '').trim();
+      return /^(directions|instructions|method|preheat|heat\s+oven|in\s+(a\s+)?(large|medium|small|separate)(\s+mixing)?\s+bowl|cream\s+butter|beat\s+(butter|sugar|eggs)|combine\s+|melt\s+|stir\s+together|sift\s+together|mix\s+together|line\s+baking|drop\s+by)/i.test(t);
+    }
+
+    function isIngredientStartLine(str = '') {
+      const t = (str || '').trim();
+      return /^(\d|½|¼|¾|⅓|⅔|⅛|\b(one|two|three)\b|granulated\s+sugar|powdered\s+sugar|brown\s+sugar|confectioners|frosting|glaze|topping|filling|dash\s+of|pinch\s+of)/i.test(t);
+    }
+
+    function cleanCookieRecipeParts(rawIngredients = [], rawDirections = []) {
+      const cleanIngs = [];
+      const overflowDirs = [];
+      let hitDirs = false;
+      let hitStop = false;
+
+      for (const line of rawIngredients) {
+        const t = (line || '').trim();
+        if (!t) continue;
+        if (isCookieStopLine(t)) { hitStop = true; break; }
+        if (/^0?\s*freezes\s+well/i.test(t)) { hitStop = true; break; }
+        if (!hitDirs && (isDirectionStartLine(t) || (t.length > 72 && /\.\s*/.test(t)))) {
+          hitDirs = true;
+        }
+        if (hitDirs) {
+          overflowDirs.push(t);
+        } else if (isIngredientStartLine(t) || !cleanIngs.length) {
+          cleanIngs.push(t);
+        } else {
+          // Merge wrapped ingredient continuation (e.g., "7 ounces quality semi-sweet" + "chocolate")
+          cleanIngs[cleanIngs.length - 1] += ' ' + t;
+        }
+      }
+
+      const combinedDirs = [...overflowDirs, ...(rawDirections || [])];
+      const filteredDirs = [];
+      for (const line of combinedDirs) {
+        const t = (line || '').trim();
+        if (!t) continue;
+        if (isCookieStopLine(t)) break;
+        if (/^0?\s*freezes\s+well/i.test(t)) break;
+        filteredDirs.push(t);
+      }
+
+      const paragraphs = [];
+      let buffer = '';
+      for (const line of filteredDirs) {
+        if (!buffer) {
+          buffer = line;
+        } else {
+          const prevEndsSentence = /[.!?]["']?$/.test(buffer);
+          const startsNewHeader = /^(making|frosting|glaze|topping|filling|for\s+the|notes?:|preheat|unwrap\s+dough|shape\s+into|chop\s+chocolate|bake\s+at)/i.test(line);
+          if (prevEndsSentence && (startsNewHeader || buffer.length > 220)) {
+            paragraphs.push(buffer);
+            buffer = line;
+          } else {
+            buffer += ' ' + line;
+          }
+        }
+      }
+      if (buffer) paragraphs.push(buffer);
+
+      return { ingredients: cleanIngs, directions: paragraphs };
+    }
+
     function scaleIngredient(line, mult) {
       if (mult === 1) return line;
       return line.replace(/^\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)/, (match) => {
@@ -455,6 +541,32 @@
       renderList();
     };
 
+    window.toggleCookieStatusFilter = (type) => {
+      if (type === 'made') {
+        cookieFilterMade = !cookieFilterMade;
+        document.getElementById('cookieFilterMadeBtn').className = cookieFilterMade
+          ? 'shrink-0 bg-sage-600 text-white border border-sage-600 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition'
+          : 'shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition';
+      } else {
+        cookieFilterLiked = !cookieFilterLiked;
+        document.getElementById('cookieFilterLikedBtn').className = cookieFilterLiked
+          ? 'shrink-0 bg-amber-400 text-sage-900 border border-amber-500 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition'
+          : 'shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition';
+      }
+      renderList();
+    };
+
+    window.toggleCookieFlag = async (id, field, e) => {
+      if (e) e.stopPropagation();
+      const target = cookieRecipes.find(r => r.id === id);
+      if (!target) return;
+      const newVal = !target[field];
+      await updateDoc(doc(db, 'cookieBooks', id), { [field]: newVal });
+      showToast(field === 'haveMade'
+        ? (newVal ? 'Marked as made!' : 'Unmarked made')
+        : (newVal ? 'Starred as liked!' : 'Removed star'));
+    };
+
     window.handleHeaderAdd = () => {
       if (currentMode === 'cookies') openCookieImportModal();
       else openAddModal();
@@ -484,6 +596,8 @@
         const yr = document.getElementById('cookieYearFilter').value;
         let filtered = cookieRecipes.filter(r => {
           if (yr !== 'All' && String(r.year) !== yr) return false;
+          if (cookieFilterMade && !r.haveMade) return false;
+          if (cookieFilterLiked && !r.liked) return false;
           if (!q) return true;
           const hay = [r.title, r.year, ...(r.ingredients || [])].join(' ').toLowerCase();
           return hay.includes(q);
@@ -494,8 +608,8 @@
         if (!filtered.length) {
           listEl.innerHTML = `
             <div class="text-center py-16 text-sage-500 px-4">
-              <p class="text-sm font-semibold">No Cookie Book recipes loaded yet.</p>
-              <p class="text-xs mt-1">Tap <strong>+ Import Book PDF</strong> above to load a We Energies Cookie Book (2022–2026).</p>
+              <p class="text-sm font-semibold">No Cookie Book recipes match.</p>
+              <p class="text-xs mt-1">Adjust filters or tap <strong>+ Import Book PDF</strong> to load a WE Energies Cookie Book.</p>
             </div>`;
           return;
         }
@@ -505,13 +619,21 @@
             ? `<img src="${escapeHtml(r.image)}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-cream-200" onerror="this.style.display='none'" />`
             : `<div class="w-12 h-12 rounded-xl bg-sage-100 text-sage-700 flex items-center justify-center text-xs font-extrabold shrink-0">${escapeHtml(String(r.year || ''))}</div>`;
           return `
-          <button onclick="openDetail('${r.id}', 'cookieBooks')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
+          <div onclick="openDetail('${r.id}', 'cookieBooks')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition cursor-pointer">
             ${thumb}
             <div class="min-w-0 flex-1">
               <div class="font-bold text-sage-900 text-sm truncate">${escapeHtml(r.title || 'Untitled Cookie')}</div>
               <div class="text-[11px] text-sage-500 truncate mt-0.5">WE Energies Cookie Book ${escapeHtml(String(r.year || ''))}</div>
             </div>
-          </button>`;
+            <div class="flex items-center gap-1.5 shrink-0 pr-1">
+              <button onclick="toggleCookieFlag('${r.id}', 'haveMade', event)" class="w-8 h-8 rounded-full border flex items-center justify-center transition ${r.haveMade ? 'bg-sage-600 border-sage-600 text-white' : 'bg-cream-50 border-cream-300 text-transparent hover:border-sage-400'}" title="Have made">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </button>
+              <button onclick="toggleCookieFlag('${r.id}', 'liked', event)" class="w-8 h-8 rounded-full flex items-center justify-center text-xl leading-none transition ${r.liked ? 'text-amber-400' : 'text-cream-300 hover:text-amber-300'}" title="Like it?">
+                ★
+              </button>
+            </div>
+          </div>`;
         }).join('');
         return;
       }
@@ -593,6 +715,7 @@
     window.handleDetailAction = async () => {
       if (!currentRecipe) return;
       if (currentCollection === 'cookieBooks') {
+        const cleaned = cleanCookieRecipeParts(currentRecipe.ingredients || [], currentRecipe.directions || []);
         const copy = {
           title: currentRecipe.title || 'Untitled Cookie',
           prepTime: currentRecipe.prepTime || '',
@@ -601,11 +724,11 @@
           sourceUrl: currentRecipe.sourceUrl || '',
           image: currentRecipe.image || '',
           tags: [`Cookie Book ${currentRecipe.year || ''}`.trim(), 'Dessert'],
-          ingredients: currentRecipe.ingredients || [],
-          directions: currentRecipe.directions || [],
+          ingredients: cleaned.ingredients,
+          directions: cleaned.directions,
           notes: currentRecipe.notes || '',
-          rating: 0,
-          cookCount: 0,
+          rating: currentRecipe.liked ? 5 : 0,
+          cookCount: currentRecipe.haveMade ? 1 : 0,
           createdAtMs: Date.now()
         };
         await addDoc(recipesColRef, copy);
@@ -626,15 +749,27 @@
       })();
       const starHtml = !isCookie ? [1,2,3,4,5].map(n =>
         `<button onclick="setRating(${n})" class="text-lg ${(r.rating || 0) >= n ? 'text-amber-500' : 'text-cream-300'}">★</button>`
-      ).join('') : `<span class="text-xs font-semibold text-sage-600 bg-sage-100 px-2.5 py-0.5 rounded-full">WE Energies ${escapeHtml(String(r.year || ''))}</span>`;
+      ).join('') : `
+        <span class="text-xs font-semibold text-sage-600 bg-sage-100 px-2.5 py-0.5 rounded-full">WE Energies ${escapeHtml(String(r.year || ''))}</span>
+        <button onclick="toggleCookieFlag('${r.id}', 'haveMade')" class="ml-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition ${r.haveMade ? 'bg-sage-600 border-sage-600 text-white' : 'bg-white border-cream-300 text-sage-700'}">
+          ${r.haveMade ? '✓ Have Made' : 'Mark Made'}
+        </button>
+        <button onclick="toggleCookieFlag('${r.id}', 'liked')" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition ${r.liked ? 'bg-amber-400 border-amber-500 text-sage-900' : 'bg-white border-cream-300 text-sage-700'}">
+          ${r.liked ? '★ Liked' : '☆ Like It?'}
+        </button>
+      `;
 
-      const ingHtml = (r.ingredients || []).map(line =>
+      const displayData = isCookie
+        ? cleanCookieRecipeParts(r.ingredients || [], r.directions || [])
+        : { ingredients: r.ingredients || [], directions: r.directions || [] };
+
+      const ingHtml = displayData.ingredients.map(line =>
         `<li onclick="this.classList.toggle('ingredient-done')" class="py-1.5 border-b border-cream-200 text-sm text-sage-900 cursor-pointer select-none">${escapeHtml(scaleIngredient(line, currentScale))}</li>`
       ).join('') || `<p class="text-sm text-sage-500 italic">No ingredients listed.</p>`;
 
-      const dirHtml = (r.directions || []).map((step, idx) =>
-        `<div onclick="this.classList.toggle('step-active')" class="p-3 rounded-xl bg-white border border-cream-200 text-sm text-sage-900 leading-relaxed cursor-pointer transition">
-          <span class="font-bold text-sage-600 mr-1.5">${idx + 1}.</span>${formatStepWithTimers(step)}
+      const dirHtml = displayData.directions.map((step, idx) =>
+        `<div onclick="this.classList.toggle('step-active')" class="p-3.5 rounded-xl bg-white border border-cream-200 text-sm text-sage-900 leading-relaxed cursor-pointer transition">
+          ${displayData.directions.length > 1 ? `<span class="font-bold text-sage-600 mr-1.5">${idx + 1}.</span>` : ''}${formatStepWithTimers(step)}
         </div>`
       ).join('') || `<p class="text-sm text-sage-500 italic">No directions listed.</p>`;
 
@@ -643,8 +778,8 @@
           ${r.image ? `<img src="${escapeHtml(r.image)}" class="w-24 h-24 rounded-2xl object-cover shrink-0 shadow-sm bg-cream-200" onerror="this.style.display='none'" />` : ''}
           <div class="min-w-0 flex-1">
             <h1 class="text-xl font-extrabold text-sage-900 leading-snug">${escapeHtml(r.title)}</h1>
-            <div class="flex items-center gap-0.5 mt-1">${starHtml}</div>
-            ${r.sourceUrl ? `<a href="${escapeHtml(r.sourceUrl)}" target="_blank" class="inline-block text-xs text-sage-600 font-medium underline mt-1">${escapeHtml(sourceHost || 'Source link')} ↗</a>` : ''}
+            <div class="flex flex-wrap items-center gap-1 mt-1.5">${starHtml}</div>
+            ${r.sourceUrl ? `<a href="${escapeHtml(r.sourceUrl)}" target="_blank" class="inline-block text-xs text-sage-600 font-medium underline mt-1.5">${escapeHtml(sourceHost || 'Source link')} ↗</a>` : ''}
           </div>
         </div>
 
@@ -1128,6 +1263,7 @@
           const isJunkLine = (t) =>
             /^[\d\s\-–—|/]+$/.test(t) ||
             /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
+            isCookieStopLine(t) ||
             t.length < 3;
 
           const candidateTitleLines = lineObjs.filter(l => !isJunkLine(l.text) && l.text.length < 70);
@@ -1141,32 +1277,35 @@
             : (candidateTitleLines[0]?.text || `Cookie Recipe (p. ${pageNum})`);
 
           const titleSet = new Set(titleLineObjs.slice(0, 2).map(l => l.text));
-          const ingredients = [];
-          const directions = [];
+          const rawIngredients = [];
+          const rawDirections = [];
           let inDir = false;
 
           for (const obj of lineObjs) {
             const line = obj.text;
             if (titleSet.has(line) || isJunkLine(line)) continue;
-            if (/^(directions|instructions|method|preheat|heat oven|in a (large|medium|small) bowl|cream butter)/i.test(line)) {
-              inDir = true;
-            }
+            if (inDir && /^0?\s*freezes\s+well/i.test(line)) break;
+            if (isDirectionStartLine(line)) inDir = true;
             if (inDir) {
-              directions.push(line);
+              rawDirections.push(line);
             } else if (line.length < 110 && !/^(yield|makes|prep|bake)/i.test(line)) {
-              ingredients.push(line);
+              rawIngredients.push(line);
             }
           }
 
-          if (ingredients.length >= 2) {
+          const cleaned = cleanCookieRecipeParts(rawIngredients, rawDirections);
+
+          if (cleaned.ingredients.length >= 2) {
             const image = await renderPageThumbnail(page);
             await addDoc(cookieBooksColRef, {
               title,
               year: String(year),
               sourceUrl,
               image,
-              ingredients,
-              directions: directions.length ? directions : [pageText],
+              ingredients: cleaned.ingredients,
+              directions: cleaned.directions.length ? cleaned.directions : [pageText],
+              haveMade: false,
+              liked: false,
               createdAtMs: Date.now()
             });
             savedCount++;
