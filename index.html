@@ -115,6 +115,9 @@
     <button onclick="openCookieImportModal()" class="shrink-0 bg-sage-700 text-cream-50 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition">
       + Import Book PDF
     </button>
+    <button onclick="clearCookieYear()" class="shrink-0 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition">
+      Clear Year
+    </button>
     <a href="https://www.we-energies.com/recipes/archive" target="_blank" class="shrink-0 bg-white border border-cream-300 text-sage-700 text-xs font-semibold px-3 py-1.5 rounded-full">
       Archive ↗
     </a>
@@ -509,14 +512,19 @@
           return;
         }
 
-        listEl.innerHTML = filtered.map(r => `
-          <button onclick="openDetail('${r.id}', 'cookieBooks')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-3 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
-            <div class="w-12 h-12 rounded-xl bg-sage-100 text-sage-700 flex items-center justify-center text-xs font-extrabold shrink-0">${escapeHtml(String(r.year || ''))}</div>
+        listEl.innerHTML = filtered.map(r => {
+          const thumb = r.image
+            ? `<img src="${escapeHtml(r.image)}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-cream-200" onerror="this.style.display='none'" />`
+            : `<div class="w-12 h-12 rounded-xl bg-sage-100 text-sage-700 flex items-center justify-center text-xs font-extrabold shrink-0">${escapeHtml(String(r.year || ''))}</div>`;
+          return `
+          <button onclick="openDetail('${r.id}', 'cookieBooks')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
+            ${thumb}
             <div class="min-w-0 flex-1">
               <div class="font-bold text-sage-900 text-sm truncate">${escapeHtml(r.title || 'Untitled Cookie')}</div>
               <div class="text-[11px] text-sage-500 truncate mt-0.5">WE Energies Cookie Book ${escapeHtml(String(r.year || ''))}</div>
             </div>
-          </button>`).join('');
+          </button>`;
+        }).join('');
         return;
       }
 
@@ -926,226 +934,3 @@
           image,
           sourceUrl,
           ingredients: (found.recipeIngredient || []).map(i => i.trim()),
-          directions
-        };
-      }
-      return null;
-    }
-
-    window.importFromUrl = async () => {
-      const targetUrl = document.getElementById('importUrlInput').value.trim();
-      const statusEl = document.getElementById('urlStatus');
-      if (!targetUrl) return;
-
-      const worker = getWorkerUrl();
-      const proxies = [
-        { name: 'Cloudflare Worker', build: (u) => worker + encodeURIComponent(u), json: false },
-        { name: 'allorigins/get', build: (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, json: true },
-        { name: 'cors.lol', build: (u) => `https://api.cors.lol/?url=${encodeURIComponent(u)}`, json: false }
-      ];
-
-      for (let i = 0; i < proxies.length; i++) {
-        const p = proxies[i];
-        statusEl.textContent = `Fetching via ${p.name}...`;
-        try {
-          const res = await fetchWithTimeout(p.build(targetUrl), 12000);
-          const html = p.json ? (await res.json()).contents : await res.text();
-          if (!html) continue;
-          const recipe = extractRecipeFromHtml(html, targetUrl);
-          if (recipe && recipe.title) {
-            statusEl.textContent = 'Recipe extracted! Review and save below.';
-            fillForm(recipe, 'recipes');
-            return;
-          }
-        } catch (err) {
-          console.warn(`Proxy ${p.name} failed:`, err);
-        }
-      }
-      statusEl.textContent = 'Could not fetch this site. Try copying the recipe text into the "Paste Gemini / Text" tab.';
-    };
-
-    // ---------- Text / Gemini Parser ----------
-    window.parsePastedText = () => {
-      const raw = document.getElementById('importTextInput').value.trim();
-      if (!raw) return;
-      const lines = raw.split('\n').map(l => l.replace(/^[#*\-•]+\s*/, '').trim()).filter(Boolean);
-      const title = lines[0] || 'Untitled Recipe';
-      let mode = 'none';
-      const ingredients = [];
-      const directions = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const l = lines[i];
-        if (/^ingredients?:?$/i.test(l)) { mode = 'ing'; continue; }
-        if (/^(directions|instructions|steps|method):?$/i.test(l)) { mode = 'dir'; continue; }
-        if (mode === 'ing') ingredients.push(l);
-        else if (mode === 'dir') directions.push(l.replace(/^\d+[.)]\s*/, ''));
-      }
-      fillForm({ title, ingredients, directions }, 'recipes');
-    };
-
-    // ---------- Paprika .paprikarecipes Bulk Importer ----------
-    window.importPaprikaFile = async () => {
-      const file = document.getElementById('paprikaFileInput').files[0];
-      const statusEl = document.getElementById('paprikaStatus');
-      if (!file) return statusEl.textContent = 'Please select a .paprikarecipes file first.';
-
-      statusEl.textContent = 'Unpacking archive...';
-      try {
-        const zip = await JSZip.loadAsync(file);
-        const entries = Object.values(zip.files).filter(f => !f.dir && f.name.endsWith('.paprikarecipe'));
-        let count = 0;
-
-        for (const entry of entries) {
-          const compressed = await entry.async('uint8array');
-          const jsonStr = pako.ungzip(compressed, { to: 'string' });
-          const data = JSON.parse(jsonStr);
-
-          await addDoc(recipesColRef, {
-            title: data.name || 'Untitled Recipe',
-            prepTime: data.prep_time || '',
-            cookTime: data.cook_time || '',
-            servings: data.servings || '',
-            sourceUrl: data.source_url || '',
-            image: data.image_url || '',
-            tags: data.categories || [],
-            ingredients: (data.ingredients || '').split('\n').map(s => s.trim()).filter(Boolean),
-            directions: (data.directions || '').split('\n').map(s => s.trim()).filter(Boolean),
-            notes: data.notes || '',
-            rating: Number(data.rating || 0),
-            cookCount: 0,
-            createdAtMs: Date.now()
-          });
-          count++;
-          statusEl.textContent = `Imported ${count} of ${entries.length} recipes...`;
-        }
-        statusEl.textContent = `Done! Imported ${count} recipes to Firebase.`;
-        showToast(`Imported ${count} Paprika recipes!`);
-      } catch (err) {
-        console.error(err);
-        statusEl.textContent = 'Failed to parse .paprikarecipes file. Make sure it is a valid Paprika export.';
-      }
-    };
-
-    // ---------- WE Energies Cookie Book PDF Importer ----------
-    window.openCookieImportModal = () => {
-      document.getElementById('cookieImportStatus').textContent = '';
-      document.getElementById('cookieImportModal').classList.remove('hidden');
-    };
-    window.closeCookieImportModal = () => {
-      document.getElementById('cookieImportModal').classList.add('hidden');
-    };
-
-    window.fetchCookieBookPdf = async () => {
-      const year = document.getElementById('importCookieYear').value;
-      const statusEl = document.getElementById('cookieImportStatus');
-      const pdfUrl = `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`;
-      const workerUrl = getWorkerUrl() + encodeURIComponent(pdfUrl);
-
-      statusEl.textContent = `Fetching ${year} Cookie Book PDF via Cloudflare Worker...`;
-      try {
-        const res = await fetchWithTimeout(workerUrl, 25000);
-        const arrayBuffer = await res.arrayBuffer();
-        await parseAndSaveCookiePdf(arrayBuffer, year, pdfUrl);
-      } catch (err) {
-        console.error(err);
-        statusEl.textContent = `Could not fetch automatically (${err.message}). Download the PDF from the Archive link and use "Upload File" below.`;
-      }
-    };
-
-    window.uploadCookieBookPdf = async () => {
-      const file = document.getElementById('cookiePdfFileInput').files[0];
-      const year = document.getElementById('importCookieYear').value;
-      const statusEl = document.getElementById('cookieImportStatus');
-      if (!file) return statusEl.textContent = 'Select a PDF file first.';
-      const arrayBuffer = await file.arrayBuffer();
-      await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
-    };
-
-    async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
-      const statusEl = document.getElementById('cookieImportStatus');
-      if (!window.pdfjsLib) {
-        statusEl.textContent = 'PDF.js library did not load. Check your connection and reload.';
-        return;
-      }
-
-      statusEl.textContent = 'Reading PDF pages...';
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      let savedCount = 0;
-
-      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        statusEl.textContent = `Parsing page ${pageNum} of ${pdf.numPages}...`;
-        const page = await pdf.getPage(pageNum);
-        const textContent = await page.getTextContent();
-
-        // Group text items into rough lines
-        const lines = [];
-        let lastY = null;
-        let currentLine = '';
-        for (const item of textContent.items) {
-          const y = Math.round(item.transform[5]);
-          if (lastY !== null && Math.abs(y - lastY) > 6) {
-            if (currentLine.trim()) lines.push(currentLine.trim());
-            currentLine = item.str;
-          } else {
-            currentLine += (currentLine ? ' ' : '') + item.str;
-          }
-          lastY = y;
-        }
-        if (currentLine.trim()) lines.push(currentLine.trim());
-
-        const pageText = lines.join('\n');
-        // Heuristic: only save pages that look like a recipe
-        if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
-        if (lines.length < 6) continue;
-
-        const title = lines.find(l => l.length > 3 && l.length < 70 && !/^(page\s*\d+|cookie book|we energies|ingredients)/i.test(l)) || `Cookie Recipe (p. ${pageNum})`;
-        const ingredients = [];
-        const directions = [];
-        let inDir = false;
-
-        for (const line of lines) {
-          if (line === title) continue;
-          if (/^(directions|instructions|method|preheat|heat oven|in a (large|medium|small) bowl|cream butter)/i.test(line)) {
-            inDir = true;
-          }
-          if (inDir) {
-            directions.push(line);
-          } else if (line.length < 110 && !/^(ingredients?|yield|makes|prep|bake)/i.test(line)) {
-            ingredients.push(line);
-          }
-        }
-
-        if (ingredients.length >= 2) {
-          await addDoc(cookieBooksColRef, {
-            title,
-            year: String(year),
-            sourceUrl,
-            ingredients,
-            directions: directions.length ? directions : [pageText],
-            createdAtMs: Date.now()
-          });
-          savedCount++;
-        }
-      }
-
-      statusEl.textContent = `Done! Saved ${savedCount} recipes from the ${year} Cookie Book.`;
-      showToast(`Imported ${savedCount} recipes from ${year}!`);
-      document.getElementById('cookieYearFilter').value = String(year);
-      switchMode('cookies');
-    }
-
-    // ---------- Settings ----------
-    window.openSettings = () => {
-      document.getElementById('workerUrlInput').value = localStorage.getItem('recipeWorkerUrl') || '';
-      document.getElementById('settingsModal').classList.remove('hidden');
-    };
-    window.closeSettings = () => document.getElementById('settingsModal').classList.add('hidden');
-    window.saveSettings = () => {
-      localStorage.setItem('recipeWorkerUrl', document.getElementById('workerUrlInput').value.trim());
-      closeSettings();
-      showToast('Settings saved!');
-    };
-  </script>
-</body>
-</html>
