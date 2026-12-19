@@ -66,4 +66,1133 @@
   <!-- Top Header -->
   <header class="sticky top-0 z-30 bg-cream-100/95 backdrop-blur border-b border-cream-300 px-3 py-2.5 flex items-center justify-between gap-2">
     <button onclick="openSettings()" class="w-10 h-10 shrink-0 rounded-full bg-white border border-cream-300 flex items-center justify-center text-sage-700 shadow-sm active:scale-95 transition" title="Settings">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    </button>
+
+    <div class="bg-white border border-cream-300 rounded-full px-4 py-1.5 shadow-sm text-center min-w-0">
+      <div id="headerTitle" class="text-sm font-bold text-sage-800 leading-tight truncate">All Recipes</div>
+      <div id="recipeCount" class="text-[11px] text-sage-500 leading-tight">0 recipes</div>
+    </div>
+
+    <button id="headerAddBtn" onclick="handleHeaderAdd()" class="w-10 h-10 shrink-0 rounded-full bg-sage-600 text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="Add">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+    </button>
+  </header>
+
+  <!-- Mode Switcher (All Recipes | Cookie Books) -->
+  <div class="px-3 pt-2.5 max-w-2xl w-full mx-auto">
+    <div class="grid grid-cols-2 bg-white border border-cream-300 rounded-full p-1 shadow-sm">
+      <button id="modeBtn-recipes" onclick="switchMode('recipes')" class="py-1.5 rounded-full text-xs font-bold transition bg-sage-600 text-white">All Recipes</button>
+      <button id="modeBtn-cookies" onclick="switchMode('cookies')" class="py-1.5 rounded-full text-xs font-bold transition text-sage-700">Cookie Books</button>
+    </div>
+  </div>
+
+  <!-- Quick Filters for All Recipes -->
+  <div id="recipesControls" class="px-3 pt-2.5 pb-1.5 flex items-center gap-2 overflow-x-auto hide-scrollbar max-w-2xl w-full mx-auto">
+    <button onclick="pickRandomDinner()" class="shrink-0 bg-sage-700 text-cream-50 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition">
+      Pick Dinner
+    </button>
+    <select id="sortSelect" onchange="renderList()" class="shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-medium px-2.5 py-1.5 rounded-full focus:outline-none">
+      <option value="alpha">A–Z</option>
+      <option value="recent">Recently Added</option>
+      <option value="leastRecent">Haven't Made Lately</option>
+      <option value="mostMade">Most Made</option>
+      <option value="rating">Highest Rated</option>
+    </select>
+    <div id="tagFilters" class="flex items-center gap-1.5 shrink-0"></div>
+  </div>
+
+  <!-- Controls for Cookie Books -->
+  <div id="cookiesControls" class="hidden px-3 pt-2.5 pb-1.5 flex items-center gap-2 overflow-x-auto hide-scrollbar max-w-2xl w-full mx-auto">
+    <select id="cookieYearFilter" onchange="renderList()" class="shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-semibold px-3 py-1.5 rounded-full focus:outline-none">
+      <option value="All">All Years</option>
+      <option value="2026">2026 Cookie Book</option>
+      <option value="2025">2025 Cookie Book</option>
+      <option value="2024">2024 Cookie Book</option>
+      <option value="2023">2023 Cookie Book</option>
+      <option value="2022">2022 Cookie Book</option>
+    </select>
+    <button onclick="openCookieImportModal()" class="shrink-0 bg-sage-700 text-cream-50 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition">
+      + Import Book PDF
+    </button>
+    <button onclick="clearCookieYear()" class="shrink-0 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold px-3 py-1.5 rounded-full active:scale-95 transition">
+      Clear Year
+    </button>
+    <a href="https://www.we-energies.com/recipes/archive" target="_blank" class="shrink-0 bg-white border border-cream-300 text-sage-700 text-xs font-semibold px-3 py-1.5 rounded-full">
+      Archive ↗
+    </a>
+  </div>
+
+  <!-- Active Timer Bar -->
+  <div id="timerBar" class="hidden mx-3 my-1 bg-sage-800 text-cream-50 rounded-xl px-3.5 py-2 flex items-center justify-between shadow-md max-w-2xl w-[calc(100%-1.5rem)] self-center">
+    <div class="flex items-center gap-2 text-sm font-semibold">
+      <span id="timerLabel">Timer</span>
+      <span id="timerDisplay" class="font-mono text-base tracking-wider">00:00</span>
+    </div>
+    <button onclick="stopTimer()" class="text-xs bg-white/20 px-2.5 py-1 rounded-full">Stop</button>
+  </div>
+
+  <!-- Recipe List -->
+  <main id="recipeList" class="flex-1 px-3 pt-1 pb-24 space-y-2.5 max-w-2xl w-full mx-auto"></main>
+
+  <!-- Bottom Search Bar -->
+  <div class="fixed bottom-0 inset-x-0 z-30 bg-cream-100/95 backdrop-blur border-t border-cream-300 px-3 py-2.5">
+    <div class="max-w-2xl mx-auto flex items-center gap-2">
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-sage-500 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+        <input id="searchInput" oninput="renderList()" type="search" placeholder="Search recipes or ingredients..." class="w-full bg-white border border-cream-300 rounded-full pl-9 pr-4 py-2 text-sm text-sage-900 placeholder-sage-400 focus:outline-none focus:ring-2 focus:ring-sage-400" />
+      </div>
+      <div id="syncBadge" class="shrink-0 w-3 h-3 rounded-full bg-amber-400" title="Connecting to Firebase..."></div>
+    </div>
+  </div>
+
+  <!-- Recipe Detail Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-40 bg-cream-100 overflow-y-auto">
+    <div class="sticky top-0 z-10 bg-cream-100/95 backdrop-blur border-b border-cream-300 px-3 py-2.5 flex items-center justify-between gap-2">
+      <button onclick="closeDetail()" class="w-10 h-10 shrink-0 rounded-full bg-white border border-cream-300 flex items-center justify-center text-sage-700 shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="flex items-center gap-1.5 bg-white border border-cream-300 rounded-full px-2 py-1 shadow-sm">
+        <button id="wakeLockBtn" onclick="toggleWakeLock()" class="px-2.5 py-1 rounded-full text-xs font-semibold text-sage-700 hover:bg-sage-50" title="Keep screen awake">Cook Mode</button>
+        <button id="detailActionBtn" onclick="handleDetailAction()" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sage-600 text-white active:scale-95 transition">Made It</button>
+        <button id="detailEditBtn" onclick="editCurrentRecipe()" class="w-8 h-8 rounded-full flex items-center justify-center text-sage-700 hover:bg-sage-50" title="Edit">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 14.536 9 15l.464-3.536z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="detailContent" class="max-w-2xl mx-auto px-4 pt-4 pb-16"></div>
+  </div>
+
+  <!-- Add / Import Modal -->
+  <div id="addModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center">
+    <div class="bg-cream-100 w-full max-w-lg max-h-[92vh] rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-cream-300 bg-white shrink-0">
+        <button onclick="closeAddModal()" class="w-9 h-9 shrink-0 rounded-full bg-cream-100 border border-cream-300 flex items-center justify-center text-sage-700">✕</button>
+        <h2 class="text-base font-bold text-sage-900 text-center flex-1 px-2 truncate">Add Recipe</h2>
+        <div class="w-9 shrink-0"></div>
+      </div>
+
+      <!-- 2x2 Grid on mobile, 4-col on desktop -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-3 bg-cream-50 border-b border-cream-200 shrink-0">
+        <button onclick="switchAddTab('url')" id="tab-url" class="py-2 px-2 rounded-full text-xs font-semibold bg-sage-600 text-white truncate">Website URL</button>
+        <button onclick="switchAddTab('text')" id="tab-text" class="py-2 px-2 rounded-full text-xs font-semibold bg-cream-200 text-sage-800 truncate">Paste Gemini / Text</button>
+        <button onclick="switchAddTab('paprika')" id="tab-paprika" class="py-2 px-2 rounded-full text-xs font-semibold bg-cream-200 text-sage-800 truncate">Paprika Import</button>
+        <button onclick="switchAddTab('manual')" id="tab-manual" class="py-2 px-2 rounded-full text-xs font-semibold bg-cream-200 text-sage-800 truncate">Manual Entry</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-4">
+        <!-- URL Tab -->
+        <div id="panel-url" class="space-y-3">
+          <label class="block text-xs font-bold uppercase tracking-wide text-sage-700">Recipe Website URL</label>
+          <input id="importUrlInput" type="url" placeholder="https://www.recipegirl.com/..." class="w-full bg-white border border-cream-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400" />
+          <button id="fetchUrlBtn" onclick="importFromUrl()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm active:scale-[0.99] transition">
+            Fetch &amp; Strip Blog Fluff
+          </button>
+          <p id="urlStatus" class="text-xs text-sage-600 min-h-[16px]"></p>
+          <p class="text-[11px] text-sage-500">Uses your private Cloudflare Worker by default, with a free CORS proxy fallback chain if needed.</p>
+        </div>
+
+        <!-- Text / Gemini Tab -->
+        <div id="panel-text" class="hidden space-y-3">
+          <label class="block text-xs font-bold uppercase tracking-wide text-sage-700">Paste Recipe from Gemini or Web</label>
+          <textarea id="importTextInput" rows="8" placeholder="Paste the full recipe here (title, prep time, ingredients, directions)..." class="w-full bg-white border border-cream-300 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-sage-400"></textarea>
+          <button onclick="parsePastedText()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm active:scale-[0.99] transition">
+            Auto-Parse &amp; Review
+          </button>
+        </div>
+
+        <!-- Paprika Import Tab -->
+        <div id="panel-paprika" class="hidden space-y-3">
+          <label class="block text-xs font-bold uppercase tracking-wide text-sage-700">Upload .paprikarecipes Export</label>
+          <div class="bg-white border-2 border-dashed border-cream-300 rounded-xl p-5 text-center space-y-2">
+            <input id="paprikaFileInput" type="file" accept=".paprikarecipes,.zip" class="block w-full text-xs text-sage-700 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-sage-100 file:text-sage-800" />
+            <p class="text-[11px] text-sage-500">In Paprika: Settings → Export Recipes → select the .paprikarecipes file.</p>
+          </div>
+          <button onclick="importPaprikaFile()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm active:scale-[0.99] transition">
+            Import All Paprika Recipes
+          </button>
+          <p id="paprikaStatus" class="text-xs text-sage-700"></p>
+        </div>
+
+        <!-- Manual / Review Form Tab -->
+        <div id="panel-manual" class="hidden space-y-3">
+          <input id="editId" type="hidden" />
+          <input id="editCollection" type="hidden" value="recipes" />
+          <div>
+            <label class="block text-xs font-bold text-sage-700 mb-1">Title</label>
+            <input id="editTitle" type="text" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-sage-700 mb-1">Prep</label>
+              <input id="editPrep" type="text" placeholder="10 min" class="w-full bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-sage-700 mb-1">Cook</label>
+              <input id="editCook" type="text" placeholder="20 min" class="w-full bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-sage-700 mb-1">Servings</label>
+              <input id="editServings" type="text" placeholder="4" class="w-full bg-white border border-cream-300 rounded-xl px-2.5 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-bold text-sage-700 mb-1">Source URL</label>
+              <input id="editSource" type="url" placeholder="https://..." class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-sage-700 mb-1">Image URL</label>
+              <input id="editImage" type="url" placeholder="https://..." class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-sage-700 mb-1">Tags (comma-separated)</label>
+            <input id="editTags" type="text" placeholder="Air Fryer, Weeknight, Kid-Approved" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-sage-700 mb-1">Ingredients (one per line)</label>
+            <textarea id="editIngredients" rows="5" class="w-full bg-white border border-cream-300 rounded-xl p-2.5 text-sm"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-sage-700 mb-1">Directions (one step per line)</label>
+            <textarea id="editDirections" rows="5" class="w-full bg-white border border-cream-300 rounded-xl p-2.5 text-sm"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-sage-700 mb-1">Kitchen Notes / Tweaks</label>
+            <textarea id="editNotes" rows="3" placeholder="e.g., Simmer glaze 3 extra min to thicken" class="w-full bg-white border border-cream-300 rounded-xl p-2.5 text-sm"></textarea>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button id="deleteRecipeBtn" onclick="deleteCurrentRecipe()" class="hidden px-4 py-2.5 rounded-xl bg-red-100 text-red-700 text-sm font-semibold">Delete</button>
+            <button onclick="saveRecipeForm()" class="flex-1 bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm">Save Recipe</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cookie Book PDF Importer Modal -->
+  <div id="cookieImportModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center">
+    <div class="bg-cream-100 w-full max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-cream-300 bg-white">
+        <h2 class="text-base font-bold text-sage-900">Import Cookie Book PDF</h2>
+        <button onclick="closeCookieImportModal()" class="w-8 h-8 rounded-full bg-cream-100 border border-cream-300 flex items-center justify-center text-sage-700">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wide text-sage-700 mb-1">Select Year</label>
+          <select id="importCookieYear" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2.5 text-sm font-semibold text-sage-900">
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+            <option value="2022">2022</option>
+          </select>
+        </div>
+
+        <button onclick="fetchCookieBookPdf()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm active:scale-[0.99] transition">
+          Fetch PDF Automatically (via Worker)
+        </button>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-cream-300"></div>
+          <span class="shrink mx-3 text-[11px] font-bold uppercase text-sage-500">Or Upload File</span>
+          <div class="flex-grow border-t border-cream-300"></div>
+        </div>
+
+        <div class="bg-white border-2 border-dashed border-cream-300 rounded-xl p-4 text-center space-y-2">
+          <input id="cookiePdfFileInput" type="file" accept=".pdf" class="block w-full text-xs text-sage-700 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-sage-100 file:text-sage-800" />
+          <button onclick="uploadCookieBookPdf()" class="w-full bg-cream-200 text-sage-900 font-semibold py-2 rounded-xl text-xs">
+            Parse Uploaded PDF
+          </button>
+        </div>
+
+        <p id="cookieImportStatus" class="text-xs text-sage-700 min-h-[18px]"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-cream-100 w-full max-w-md rounded-2xl overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-cream-300 bg-white">
+        <h2 class="text-base font-bold text-sage-900">Settings</h2>
+        <button onclick="closeSettings()" class="w-8 h-8 rounded-full bg-cream-100 border border-cream-300 flex items-center justify-center text-sage-700">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-sage-700 mb-1">Cloudflare Worker URL</label>
+          <input id="workerUrlInput" type="url" placeholder="https://recipe-proxy.haugenmd15.workers.dev/?url=" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
+          <p class="text-[11px] text-sage-500 mt-1">Your private Worker is already set as the default for all devices. Leave blank to use it.</p>
+        </div>
+        <button onclick="saveSettings()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-sage-900 text-cream-50 text-xs font-semibold px-4 py-2 rounded-full shadow-lg"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const GITHUB_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDiSwuPS6d6h6xkqZKTNCV30j--eqPwmHc",
+      authDomain: "movie-portal-d0737.firebaseapp.com",
+      projectId: "movie-portal-d0737",
+      storageBucket: "movie-portal-d0737.firebasestorage.app",
+      messagingSenderId: "572039151592",
+      appId: "1:572039151592:web:e05a8f2cbed8a89557ee5d"
+    };
+
+    const DEFAULT_WORKER_URL = 'https://recipe-proxy.haugenmd15.workers.dev/?url=';
+
+    const app = initializeApp(GITHUB_FIREBASE_CONFIG);
+    const db = getFirestore(app);
+    const recipesColRef = collection(db, 'recipes');
+    const cookieBooksColRef = collection(db, 'cookieBooks');
+
+    let currentMode = 'recipes';
+    let recipes = [];
+    let cookieRecipes = [];
+    let activeTag = 'All';
+    let currentRecipe = null;
+    let currentCollection = 'recipes';
+    let currentScale = 1;
+    let activeDetailTab = 'ingredients';
+    let wakeLock = null;
+    let timerInterval = null;
+    let timerRemaining = 0;
+
+    const SMART_TAGS = ['All', 'Air Fryer', 'One-Pan', 'Slow Cooker', 'Grill', 'Weeknight', 'Kid-Approved'];
+
+    onSnapshot(recipesColRef, (snapshot) => {
+      recipes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      document.getElementById('syncBadge').className = 'shrink-0 w-3 h-3 rounded-full bg-emerald-500';
+      document.getElementById('syncBadge').title = 'Synced live with Firebase';
+      renderTagFilters();
+      if (currentMode === 'recipes') renderList();
+      if (currentRecipe && currentCollection === 'recipes') {
+        const updated = recipes.find(r => r.id === currentRecipe.id);
+        if (updated) { currentRecipe = updated; renderDetail(); }
+      }
+    }, (err) => {
+      console.error('Firestore recipes error:', err);
+      document.getElementById('syncBadge').className = 'shrink-0 w-3 h-3 rounded-full bg-red-500';
+    });
+
+    onSnapshot(cookieBooksColRef, (snapshot) => {
+      cookieRecipes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (currentMode === 'cookies') renderList();
+      if (currentRecipe && currentCollection === 'cookieBooks') {
+        const updated = cookieRecipes.find(r => r.id === currentRecipe.id);
+        if (updated) { currentRecipe = updated; renderDetail(); }
+      }
+    }, (err) => {
+      console.error('Firestore cookieBooks error:', err);
+    });
+
+    function getWorkerUrl() {
+      return localStorage.getItem('recipeWorkerUrl') || DEFAULT_WORKER_URL;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function scaleIngredient(line, mult) {
+      if (mult === 1) return line;
+      return line.replace(/^\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)/, (match) => {
+        let val = 0;
+        if (match.includes(' ')) {
+          const [w, f] = match.trim().split(/\s+/);
+          const [n, d] = f.split('/').map(Number);
+          val = Number(w) + n / d;
+        } else if (match.includes('/')) {
+          const [n, d] = match.trim().split('/').map(Number);
+          val = n / d;
+        } else {
+          val = parseFloat(match);
+        }
+        const scaled = val * mult;
+        return Number.isInteger(scaled) ? String(scaled) : scaled.toFixed(2).replace(/\.?0+$/, '');
+      });
+    }
+
+    function formatIsoDuration(dur = '') {
+      if (!dur || !dur.startsWith('PT')) return dur;
+      const h = (dur.match(/(\d+)H/) || [])[1];
+      const m = (dur.match(/(\d+)M/) || [])[1];
+      return [h ? `${h} hr` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+    }
+
+    function formatStepWithTimers(text) {
+      return escapeHtml(text).replace(/(\d+)\s*(?:to\s*(\d+)\s*)?(min(?:ute)?s?|hr|hours?)/gi, (match, n1, n2, unit) => {
+        const num = Number(n2 || n1);
+        const seconds = /hr|hour/i.test(unit) ? num * 3600 : num * 60;
+        return `<button onclick="event.stopPropagation(); startTimer(${seconds}, '${escapeHtml(match)}')" class="inline-flex items-center gap-0.5 text-sage-700 font-bold underline decoration-sage-400 underline-offset-2">${match}</button>`;
+      });
+    }
+
+    window.switchMode = (mode) => {
+      currentMode = mode;
+      document.getElementById('modeBtn-recipes').className = mode === 'recipes'
+        ? 'py-1.5 rounded-full text-xs font-bold transition bg-sage-600 text-white'
+        : 'py-1.5 rounded-full text-xs font-bold transition text-sage-700';
+      document.getElementById('modeBtn-cookies').className = mode === 'cookies'
+        ? 'py-1.5 rounded-full text-xs font-bold transition bg-sage-600 text-white'
+        : 'py-1.5 rounded-full text-xs font-bold transition text-sage-700';
+      document.getElementById('recipesControls').classList.toggle('hidden', mode !== 'recipes');
+      document.getElementById('cookiesControls').classList.toggle('hidden', mode !== 'cookies');
+      document.getElementById('headerTitle').textContent = mode === 'recipes' ? 'All Recipes' : 'Cookie Books';
+      renderList();
+    };
+
+    window.handleHeaderAdd = () => {
+      if (currentMode === 'cookies') openCookieImportModal();
+      else openAddModal();
+    };
+
+    function renderTagFilters() {
+      const container = document.getElementById('tagFilters');
+      const customTags = new Set(SMART_TAGS);
+      recipes.forEach(r => (r.tags || []).forEach(t => customTags.add(t)));
+      container.innerHTML = [...customTags].map(tag => {
+        const active = tag === activeTag;
+        return `<button onclick="setTag('${escapeHtml(tag)}')" class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full border transition ${active ? 'bg-sage-600 text-white border-sage-600' : 'bg-white text-sage-800 border-cream-300'}">${escapeHtml(tag)}</button>`;
+      }).join('');
+    }
+
+    window.setTag = (tag) => {
+      activeTag = tag;
+      renderTagFilters();
+      renderList();
+    };
+
+    window.renderList = () => {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const listEl = document.getElementById('recipeList');
+
+      if (currentMode === 'cookies') {
+        const yr = document.getElementById('cookieYearFilter').value;
+        let filtered = cookieRecipes.filter(r => {
+          if (yr !== 'All' && String(r.year) !== yr) return false;
+          if (!q) return true;
+          const hay = [r.title, r.year, ...(r.ingredients || [])].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+        filtered.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+        document.getElementById('recipeCount').textContent = `${filtered.length} cookie${filtered.length === 1 ? '' : 's'}`;
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="text-center py-16 text-sage-500 px-4">
+              <p class="text-sm font-semibold">No Cookie Book recipes loaded yet.</p>
+              <p class="text-xs mt-1">Tap <strong>+ Import Book PDF</strong> above to load a We Energies Cookie Book (2022–2026).</p>
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(r => {
+          const thumb = r.image
+            ? `<img src="${escapeHtml(r.image)}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-cream-200" onerror="this.style.display='none'" />`
+            : `<div class="w-12 h-12 rounded-xl bg-sage-100 text-sage-700 flex items-center justify-center text-xs font-extrabold shrink-0">${escapeHtml(String(r.year || ''))}</div>`;
+          return `
+          <button onclick="openDetail('${r.id}', 'cookieBooks')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
+            ${thumb}
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-sage-900 text-sm truncate">${escapeHtml(r.title || 'Untitled Cookie')}</div>
+              <div class="text-[11px] text-sage-500 truncate mt-0.5">WE Energies Cookie Book ${escapeHtml(String(r.year || ''))}</div>
+            </div>
+          </button>`;
+        }).join('');
+        return;
+      }
+
+      const sort = document.getElementById('sortSelect').value;
+      let filtered = recipes.filter(r => {
+        if (activeTag !== 'All' && !(r.tags || []).map(t => t.toLowerCase()).includes(activeTag.toLowerCase())) return false;
+        if (!q) return true;
+        const hay = [r.title, ...(r.ingredients || []), ...(r.tags || [])].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (sort === 'alpha') filtered.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      else if (sort === 'recent') filtered.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      else if (sort === 'leastRecent') filtered.sort((a, b) => (a.lastMade || '0000').localeCompare(b.lastMade || '0000'));
+      else if (sort === 'mostMade') filtered.sort((a, b) => (b.cookCount || 0) - (a.cookCount || 0));
+      else if (sort === 'rating') filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+
+      document.getElementById('recipeCount').textContent = `${filtered.length} recipe${filtered.length === 1 ? '' : 's'}`;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `
+          <div class="text-center py-16 text-sage-500">
+            <p class="text-sm font-medium">No recipes found.</p>
+            <p class="text-xs mt-1">Tap <strong>+</strong> to import from a URL, Gemini, or Paprika.</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(r => {
+        const stars = '★'.repeat(r.rating || 0) + '☆'.repeat(5 - (r.rating || 0));
+        const img = r.image
+          ? `<img src="${escapeHtml(r.image)}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-cream-200" onerror="this.style.display='none'" />`
+          : `<div class="w-16 h-16 rounded-xl bg-sage-100 text-sage-600 flex items-center justify-center text-xs font-bold shrink-0">REC</div>`;
+        const meta = [
+          (r.tags && r.tags.length) ? r.tags.slice(0, 2).join(' · ') : 'Uncategorized',
+          r.lastMade ? `Made ${r.lastMade}` : ''
+        ].filter(Boolean).join(' • ');
+
+        return `
+          <button onclick="openDetail('${r.id}', 'recipes')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
+            ${img}
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-sage-900 text-sm truncate">${escapeHtml(r.title || 'Untitled Recipe')}</div>
+              <div class="text-amber-500 text-xs tracking-tight leading-tight mt-0.5">${stars}</div>
+              <div class="text-[11px] text-sage-500 truncate mt-0.5">${escapeHtml(meta)}</div>
+            </div>
+          </button>`;
+      }).join('');
+    };
+
+    window.pickRandomDinner = () => {
+      const pool = recipes.filter(r => activeTag === 'All' || (r.tags || []).includes(activeTag));
+      if (!pool.length) return showToast('No recipes to pick from yet!');
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      showToast(`Tonight's pick: ${pick.title}`);
+      openDetail(pick.id, 'recipes');
+    };
+
+    window.openDetail = (id, col = 'recipes') => {
+      currentCollection = col;
+      const list = col === 'cookieBooks' ? cookieRecipes : recipes;
+      currentRecipe = list.find(r => r.id === id);
+      if (!currentRecipe) return;
+      currentScale = 1;
+      activeDetailTab = 'ingredients';
+      renderDetail();
+      document.getElementById('detailModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    };
+
+    window.closeDetail = () => {
+      document.getElementById('detailModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      if (wakeLock) { wakeLock.release(); wakeLock = null; }
+      updateWakeLockUI();
+    };
+
+    window.handleDetailAction = async () => {
+      if (!currentRecipe) return;
+      if (currentCollection === 'cookieBooks') {
+        const copy = {
+          title: currentRecipe.title || 'Untitled Cookie',
+          prepTime: currentRecipe.prepTime || '',
+          cookTime: currentRecipe.cookTime || '',
+          servings: currentRecipe.servings || '',
+          sourceUrl: currentRecipe.sourceUrl || '',
+          image: currentRecipe.image || '',
+          tags: [`Cookie Book ${currentRecipe.year || ''}`.trim(), 'Dessert'],
+          ingredients: currentRecipe.ingredients || [],
+          directions: currentRecipe.directions || [],
+          notes: currentRecipe.notes || '',
+          rating: 0,
+          cookCount: 0,
+          createdAtMs: Date.now()
+        };
+        await addDoc(recipesColRef, copy);
+        showToast('Copied to All Recipes!');
+      } else {
+        await markMadeToday();
+      }
+    };
+
+    function renderDetail() {
+      const r = currentRecipe;
+      if (!r) return;
+      const isCookie = currentCollection === 'cookieBooks';
+      document.getElementById('detailActionBtn').textContent = isCookie ? 'Copy to My Recipes' : 'Made It';
+
+      const sourceHost = (() => {
+        try { return new URL(r.sourceUrl).hostname.replace(/^www\./, ''); } catch { return ''; }
+      })();
+      const starHtml = !isCookie ? [1,2,3,4,5].map(n =>
+        `<button onclick="setRating(${n})" class="text-lg ${(r.rating || 0) >= n ? 'text-amber-500' : 'text-cream-300'}">★</button>`
+      ).join('') : `<span class="text-xs font-semibold text-sage-600 bg-sage-100 px-2.5 py-0.5 rounded-full">WE Energies ${escapeHtml(String(r.year || ''))}</span>`;
+
+      const ingHtml = (r.ingredients || []).map(line =>
+        `<li onclick="this.classList.toggle('ingredient-done')" class="py-1.5 border-b border-cream-200 text-sm text-sage-900 cursor-pointer select-none">${escapeHtml(scaleIngredient(line, currentScale))}</li>`
+      ).join('') || `<p class="text-sm text-sage-500 italic">No ingredients listed.</p>`;
+
+      const dirHtml = (r.directions || []).map((step, idx) =>
+        `<div onclick="this.classList.toggle('step-active')" class="p-3 rounded-xl bg-white border border-cream-200 text-sm text-sage-900 leading-relaxed cursor-pointer transition">
+          <span class="font-bold text-sage-600 mr-1.5">${idx + 1}.</span>${formatStepWithTimers(step)}
+        </div>`
+      ).join('') || `<p class="text-sm text-sage-500 italic">No directions listed.</p>`;
+
+      document.getElementById('detailContent').innerHTML = `
+        <div class="flex gap-3.5 items-start">
+          ${r.image ? `<img src="${escapeHtml(r.image)}" class="w-24 h-24 rounded-2xl object-cover shrink-0 shadow-sm bg-cream-200" onerror="this.style.display='none'" />` : ''}
+          <div class="min-w-0 flex-1">
+            <h1 class="text-xl font-extrabold text-sage-900 leading-snug">${escapeHtml(r.title)}</h1>
+            <div class="flex items-center gap-0.5 mt-1">${starHtml}</div>
+            ${r.sourceUrl ? `<a href="${escapeHtml(r.sourceUrl)}" target="_blank" class="inline-block text-xs text-sage-600 font-medium underline mt-1">${escapeHtml(sourceHost || 'Source link')} ↗</a>` : ''}
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 mt-3 text-xs text-sage-700 font-medium">
+          ${r.prepTime ? `<span>Prep: ${escapeHtml(r.prepTime)}</span>` : ''}
+          ${r.cookTime ? `<span>Cook: ${escapeHtml(r.cookTime)}</span>` : ''}
+          ${r.servings ? `<span>Yield: ${escapeHtml(r.servings)}</span>` : ''}
+          ${(!isCookie && r.lastMade) ? `<span class="bg-sage-100 text-sage-800 px-2 py-0.5 rounded-full">Last made: ${escapeHtml(r.lastMade)} (${r.cookCount || 1}×)</span>` : ''}
+        </div>
+
+        ${(r.tags && r.tags.length) ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${r.tags.map(t => `<span class="text-[11px] bg-white border border-cream-300 text-sage-700 px-2.5 py-0.5 rounded-full">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+
+        <div class="grid grid-cols-2 bg-white border border-cream-300 rounded-full p-1 mt-5 shadow-sm">
+          <button onclick="switchDetailTab('ingredients')" class="py-2 rounded-full text-sm font-bold transition ${activeDetailTab === 'ingredients' ? 'bg-sage-600 text-white' : 'text-sage-700'}">Ingredients</button>
+          <button onclick="switchDetailTab('directions')" class="py-2 rounded-full text-sm font-bold transition ${activeDetailTab === 'directions' ? 'bg-sage-600 text-white' : 'text-sage-700'}">Directions</button>
+        </div>
+
+        ${activeDetailTab === 'ingredients' ? `
+          <div class="mt-4">
+            <div class="flex items-center gap-2 mb-3">
+              ${[1,2,3].map(m => `<button onclick="setScale(${m})" class="px-3 py-1 rounded-full text-xs font-bold border ${currentScale === m ? 'bg-sage-700 text-white border-sage-700' : 'bg-white text-sage-700 border-cream-300'}">${m}X</button>`).join('')}
+              <span class="text-[11px] text-sage-500 ml-auto">Tap to cross off</span>
+            </div>
+            <ul>${ingHtml}</ul>
+          </div>
+        ` : `
+          <div class="mt-4 space-y-2.5">
+            <div class="text-[11px] text-sage-500 text-right">Tap a step to highlight · Tap underlined times for timer</div>
+            ${dirHtml}
+          </div>
+        `}
+
+        ${!isCookie ? `
+        <div class="mt-6 bg-white border border-cream-300 rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-sage-700">Kitchen Notes &amp; Tweaks</h3>
+            <button onclick="saveQuickNote()" class="text-xs font-semibold text-sage-600 underline">Save Note</button>
+          </div>
+          <textarea id="quickNoteInput" rows="3" placeholder="Add shared tweaks for you & Stacie..." class="w-full text-sm text-sage-900 bg-cream-50 border border-cream-200 rounded-xl p-2 focus:outline-none">${escapeHtml(r.notes || '')}</textarea>
+        </div>` : ''}
+      `;
+    }
+
+    window.switchDetailTab = (tab) => { activeDetailTab = tab; renderDetail(); };
+    window.setScale = (m) => { currentScale = m; renderDetail(); };
+
+    window.setRating = async (n) => {
+      if (!currentRecipe || currentCollection !== 'recipes') return;
+      await updateDoc(doc(db, 'recipes', currentRecipe.id), { rating: n });
+      showToast(`Rated ${n}/5 stars`);
+    };
+
+    window.markMadeToday = async () => {
+      if (!currentRecipe || currentCollection !== 'recipes') return;
+      const today = new Date().toISOString().slice(0, 10);
+      await updateDoc(doc(db, 'recipes', currentRecipe.id), {
+        lastMade: today,
+        cookCount: (currentRecipe.cookCount || 0) + 1
+      });
+      showToast('Logged as made today!');
+    };
+
+    window.saveQuickNote = async () => {
+      if (!currentRecipe || currentCollection !== 'recipes') return;
+      const notes = document.getElementById('quickNoteInput').value.trim();
+      await updateDoc(doc(db, 'recipes', currentRecipe.id), { notes });
+      showToast('Kitchen note saved!');
+    };
+
+    window.toggleWakeLock = async () => {
+      try {
+        if (wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+        } else if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; updateWakeLockUI(); });
+        } else {
+          showToast('Wake Lock not supported on this browser');
+        }
+      } catch {
+        showToast('Could not keep screen awake');
+      }
+      updateWakeLockUI();
+    };
+
+    function updateWakeLockUI() {
+      const btn = document.getElementById('wakeLockBtn');
+      if (wakeLock) {
+        btn.textContent = 'Screen Awake';
+        btn.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-200 text-amber-900';
+      } else {
+        btn.textContent = 'Cook Mode';
+        btn.className = 'px-2.5 py-1 rounded-full text-xs font-semibold text-sage-700 hover:bg-sage-50';
+      }
+    }
+
+    window.startTimer = (seconds, label) => {
+      clearInterval(timerInterval);
+      timerRemaining = seconds;
+      document.getElementById('timerLabel').textContent = label;
+      document.getElementById('timerBar').classList.remove('hidden');
+      const tick = () => {
+        const m = String(Math.floor(timerRemaining / 60)).padStart(2, '0');
+        const s = String(timerRemaining % 60).padStart(2, '0');
+        document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+        if (timerRemaining <= 0) {
+          clearInterval(timerInterval);
+          showToast(`Timer done: ${label}!`);
+        }
+        timerRemaining--;
+      };
+      tick();
+      timerInterval = setInterval(tick, 1000);
+    };
+
+    window.stopTimer = () => {
+      clearInterval(timerInterval);
+      document.getElementById('timerBar').classList.add('hidden');
+    };
+
+    window.openAddModal = () => {
+      clearForm();
+      document.getElementById('editCollection').value = 'recipes';
+      switchAddTab('url');
+      document.getElementById('addModal').classList.remove('hidden');
+    };
+
+    window.closeAddModal = () => document.getElementById('addModal').classList.add('hidden');
+
+    window.switchAddTab = (tab) => {
+      ['url', 'text', 'paprika', 'manual'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = t === tab
+          ? 'py-2 px-2 rounded-full text-xs font-semibold bg-sage-600 text-white truncate'
+          : 'py-2 px-2 rounded-full text-xs font-semibold bg-cream-200 text-sage-800 truncate';
+      });
+    };
+
+    function clearForm() {
+      ['editId','editTitle','editPrep','editCook','editServings','editSource','editImage','editTags','editIngredients','editDirections','editNotes'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('deleteRecipeBtn').classList.add('hidden');
+      document.getElementById('urlStatus').textContent = '';
+      document.getElementById('paprikaStatus').textContent = '';
+    }
+
+    function fillForm(data, col = 'recipes') {
+      document.getElementById('editId').value = data.id || '';
+      document.getElementById('editCollection').value = col;
+      document.getElementById('editTitle').value = data.title || '';
+      document.getElementById('editPrep').value = data.prepTime || '';
+      document.getElementById('editCook').value = data.cookTime || '';
+      document.getElementById('editServings').value = data.servings || '';
+      document.getElementById('editSource').value = data.sourceUrl || '';
+      document.getElementById('editImage').value = data.image || '';
+      document.getElementById('editTags').value = (data.tags || []).join(', ');
+      document.getElementById('editIngredients').value = (data.ingredients || []).join('\n');
+      document.getElementById('editDirections').value = (data.directions || []).join('\n');
+      document.getElementById('editNotes').value = data.notes || '';
+      document.getElementById('deleteRecipeBtn').classList.toggle('hidden', !data.id);
+      switchAddTab('manual');
+    }
+
+    window.editCurrentRecipe = () => {
+      if (!currentRecipe) return;
+      document.getElementById('addModal').classList.remove('hidden');
+      fillForm(currentRecipe, currentCollection);
+    };
+
+    window.saveRecipeForm = async () => {
+      const id = document.getElementById('editId').value;
+      const colName = document.getElementById('editCollection').value || 'recipes';
+      const targetCol = colName === 'cookieBooks' ? cookieBooksColRef : recipesColRef;
+
+      const payload = {
+        title: document.getElementById('editTitle').value.trim() || 'Untitled Recipe',
+        prepTime: document.getElementById('editPrep').value.trim(),
+        cookTime: document.getElementById('editCook').value.trim(),
+        servings: document.getElementById('editServings').value.trim(),
+        sourceUrl: document.getElementById('editSource').value.trim(),
+        image: document.getElementById('editImage').value.trim(),
+        tags: document.getElementById('editTags').value.split(',').map(s => s.trim()).filter(Boolean),
+        ingredients: document.getElementById('editIngredients').value.split('\n').map(s => s.trim()).filter(Boolean),
+        directions: document.getElementById('editDirections').value.split('\n').map(s => s.trim()).filter(Boolean),
+        notes: document.getElementById('editNotes').value.trim()
+      };
+      if (id) {
+        await updateDoc(doc(db, colName, id), payload);
+        showToast('Recipe updated!');
+      } else {
+        payload.createdAtMs = Date.now();
+        payload.rating = 0;
+        payload.cookCount = 0;
+        await addDoc(targetCol, payload);
+        showToast('Recipe added!');
+      }
+      closeAddModal();
+    };
+
+    window.deleteCurrentRecipe = async () => {
+      const id = document.getElementById('editId').value;
+      const colName = document.getElementById('editCollection').value || 'recipes';
+      if (!id || !confirm('Delete this recipe?')) return;
+      await deleteDoc(doc(db, colName, id));
+      closeAddModal();
+      closeDetail();
+      showToast('Recipe deleted');
+    };
+
+    async function fetchWithTimeout(url, ms = 12000) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res;
+      } finally {
+        clearTimeout(t);
+      }
+    }
+
+    function extractRecipeFromHtml(html, sourceUrl) {
+      const parser = new DOMParser();
+      const docHtml = parser.parseFromString(html, 'text/html');
+      const scripts = [...docHtml.querySelectorAll('script[type="application/ld+json"]')];
+
+      let found = null;
+      const searchObj = (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+        if (Array.isArray(obj)) { obj.forEach(searchObj); return; }
+        const type = obj['@type'];
+        if (type === 'Recipe' || (Array.isArray(type) && type.includes('Recipe'))) {
+          found = obj;
+          return;
+        }
+        if (obj['@graph']) searchObj(obj['@graph']);
+      };
+
+      for (const s of scripts) {
+        try {
+          searchObj(JSON.parse(s.textContent));
+          if (found) break;
+        } catch {}
+      }
+
+      if (found) {
+        const image = Array.isArray(found.image)
+          ? (typeof found.image[0] === 'string' ? found.image[0] : found.image[0]?.url || '')
+          : (typeof found.image === 'string' ? found.image : found.image?.url || '');
+
+        const directions = [];
+        const rawInst = Array.isArray(found.recipeInstructions) ? found.recipeInstructions : (found.recipeInstructions ? [found.recipeInstructions] : []);
+        rawInst.forEach(item => {
+          if (typeof item === 'string') directions.push(item.trim());
+          else if (item.text) directions.push(item.text.trim());
+          else if (Array.isArray(item.itemListElement)) {
+            item.itemListElement.forEach(sub => { if (sub.text) directions.push(sub.text.trim()); });
+          }
+        });
+
+        return {
+          title: found.name || '',
+          prepTime: formatIsoDuration(found.prepTime || ''),
+          cookTime: formatIsoDuration(found.cookTime || ''),
+          servings: Array.isArray(found.recipeYield) ? found.recipeYield[0] : (found.recipeYield || ''),
+          image,
+          sourceUrl,
+          ingredients: (found.recipeIngredient || []).map(i => i.trim()),
+          directions
+        };
+      }
+      return null;
+    }
+
+    window.importFromUrl = async () => {
+      const targetUrl = document.getElementById('importUrlInput').value.trim();
+      const statusEl = document.getElementById('urlStatus');
+      if (!targetUrl) return;
+
+      const worker = getWorkerUrl();
+      const proxies = [
+        { name: 'Cloudflare Worker', build: (u) => worker + encodeURIComponent(u), json: false },
+        { name: 'allorigins/get', build: (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, json: true },
+        { name: 'cors.lol', build: (u) => `https://api.cors.lol/?url=${encodeURIComponent(u)}`, json: false }
+      ];
+
+      for (let i = 0; i < proxies.length; i++) {
+        const p = proxies[i];
+        statusEl.textContent = `Fetching via ${p.name}...`;
+        try {
+          const res = await fetchWithTimeout(p.build(targetUrl), 12000);
+          const html = p.json ? (await res.json()).contents : await res.text();
+          if (!html) continue;
+          const recipe = extractRecipeFromHtml(html, targetUrl);
+          if (recipe && recipe.title) {
+            statusEl.textContent = 'Recipe extracted! Review and save below.';
+            fillForm(recipe, 'recipes');
+            return;
+          }
+        } catch (err) {
+          console.warn(`Proxy ${p.name} failed:`, err);
+        }
+      }
+      statusEl.textContent = 'Could not fetch this site. Try copying the recipe text into the "Paste Gemini / Text" tab.';
+    };
+
+    window.parsePastedText = () => {
+      const raw = document.getElementById('importTextInput').value.trim();
+      if (!raw) return;
+      const lines = raw.split('\n').map(l => l.replace(/^[#*\-•]+\s*/, '').trim()).filter(Boolean);
+      const title = lines[0] || 'Untitled Recipe';
+      let mode = 'none';
+      const ingredients = [];
+      const directions = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const l = lines[i];
+        if (/^ingredients?:?$/i.test(l)) { mode = 'ing'; continue; }
+        if (/^(directions|instructions|steps|method):?$/i.test(l)) { mode = 'dir'; continue; }
+        if (mode === 'ing') ingredients.push(l);
+        else if (mode === 'dir') directions.push(l.replace(/^\d+[.)]\s*/, ''));
+      }
+      fillForm({ title, ingredients, directions }, 'recipes');
+    };
+
+    window.importPaprikaFile = async () => {
+      const file = document.getElementById('paprikaFileInput').files[0];
+      const statusEl = document.getElementById('paprikaStatus');
+      if (!file) return statusEl.textContent = 'Please select a .paprikarecipes file first.';
+
+      statusEl.textContent = 'Unpacking archive...';
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const entries = Object.values(zip.files).filter(f => !f.dir && f.name.endsWith('.paprikarecipe'));
+        let count = 0;
+
+        for (const entry of entries) {
+          const compressed = await entry.async('uint8array');
+          const jsonStr = pako.ungzip(compressed, { to: 'string' });
+          const data = JSON.parse(jsonStr);
+
+          await addDoc(recipesColRef, {
+            title: data.name || 'Untitled Recipe',
+            prepTime: data.prep_time || '',
+            cookTime: data.cook_time || '',
+            servings: data.servings || '',
+            sourceUrl: data.source_url || '',
+            image: data.image_url || '',
+            tags: data.categories || [],
+            ingredients: (data.ingredients || '').split('\n').map(s => s.trim()).filter(Boolean),
+            directions: (data.directions || '').split('\n').map(s => s.trim()).filter(Boolean),
+            notes: data.notes || '',
+            rating: Number(data.rating || 0),
+            cookCount: 0,
+            createdAtMs: Date.now()
+          });
+          count++;
+          statusEl.textContent = `Imported ${count} of ${entries.length} recipes...`;
+        }
+        statusEl.textContent = `Done! Imported ${count} recipes to Firebase.`;
+        showToast(`Imported ${count} Paprika recipes!`);
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = 'Failed to parse .paprikarecipes file. Make sure it is a valid Paprika export.';
+      }
+    };
+
+    window.openCookieImportModal = () => {
+      document.getElementById('cookieImportStatus').textContent = '';
+      document.getElementById('cookieImportModal').classList.remove('hidden');
+    };
+    window.closeCookieImportModal = () => {
+      document.getElementById('cookieImportModal').classList.add('hidden');
+    };
+
+    window.clearCookieYear = async () => {
+      const yr = document.getElementById('cookieYearFilter').value;
+      if (yr === 'All') {
+        showToast('Select a specific year first (e.g., 2026).');
+        return;
+      }
+      const toDelete = cookieRecipes.filter(r => String(r.year) === yr);
+      if (!toDelete.length) {
+        showToast(`No cookies found for ${yr}.`);
+        return;
+      }
+      if (!confirm(`Delete all ${toDelete.length} imported cookies for ${yr}?`)) return;
+      for (const r of toDelete) {
+        await deleteDoc(doc(db, 'cookieBooks', r.id));
+      }
+      showToast(`Cleared ${toDelete.length} recipes for ${yr}.`);
+    };
+
+    window.fetchCookieBookPdf = async () => {
+      const year = document.getElementById('importCookieYear').value;
+      const statusEl = document.getElementById('cookieImportStatus');
+      const pdfUrl = `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`;
+      const workerUrl = getWorkerUrl() + encodeURIComponent(pdfUrl);
+
+      statusEl.textContent = `Fetching ${year} Cookie Book PDF via Cloudflare Worker...`;
+      try {
+        const res = await fetchWithTimeout(workerUrl, 25000);
+        const arrayBuffer = await res.arrayBuffer();
+        await parseAndSaveCookiePdf(arrayBuffer, year, pdfUrl);
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = `Could not fetch automatically (${err.message}). Download the PDF from the Archive link and use "Upload File" below.`;
+      }
+    };
+
+    window.uploadCookieBookPdf = async () => {
+      const file = document.getElementById('cookiePdfFileInput').files[0];
+      const year = document.getElementById('importCookieYear').value;
+      const statusEl = document.getElementById('cookieImportStatus');
+      if (!file) return statusEl.textContent = 'Select a PDF file first.';
+      const arrayBuffer = await file.arrayBuffer();
+      await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
+    };
+
+    async function renderPageThumbnail(page) {
+      const viewport = page.getViewport({ scale: 0.75 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return canvas.toDataURL('image/jpeg', 0.62);
+    }
+
+    async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
+      const statusEl = document.getElementById('cookieImportStatus');
+      if (!window.pdfjsLib) {
+        statusEl.textContent = 'PDF.js library did not load. Check your connection and reload.';
+        return;
+      }
+
+      statusEl.textContent = 'Reading PDF pages...';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let savedCount = 0;
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        statusEl.textContent = `Parsing page ${pageNum} of ${pdf.numPages}...`;
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+
+        const lineObjs = [];
+        let lastY = null;
+        let currentText = '';
+        let currentMaxFont = 0;
+
+        for (const item of textContent.items) {
+          const str = (item.str || '').trim();
+          if (!str) continue;
+          const y = Math.round(item.transform[5]);
+          const fontSize = Math.abs(item.transform[0] || item.height || 0);
+
+          if (lastY !== null && Math.abs(y - lastY) > 6) {
+            if (currentText.trim()) {
+              lineObjs.push({ text: currentText.trim(), fontSize: currentMaxFont });
+            }
+            currentText = str;
+            currentMaxFont = fontSize;
+          } else {
+            currentText += (currentText ? ' ' : '') + str;
+            if (fontSize > currentMaxFont) currentMaxFont = fontSize;
+          }
+          lastY = y;
+        }
+        if (currentText.trim()) {
+          lineObjs.push({ text: currentText.trim(), fontSize: currentMaxFont });
+        }
+
+        const pageText = lineObjs.map(l => l.text).join('\n');
+        if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
+        if (lineObjs.length < 6) continue;
+
+        const isJunkLine = (t) =>
+          /^[\d\s\-–—|/]+$/.test(t) ||
+          /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
+          t.length < 3;
+
+        const candidateTitleLines = lineObjs.filter(l => !isJunkLine(l.text) && l.text.length < 70);
+        const maxFont = candidateTitleLines.length
+          ? Math.max(...candidateTitleLines.map(l => l.fontSize))
+          : 0;
+
+        const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
+        const title = titleLineObjs.length
+          ? titleLineObjs.slice(0, 2).map(l => l.text).join(' ')
+          : (candidateTitleLines[0]?.text || `Cookie Recipe (p. ${pageNum})`);
+
+        const titleSet = new Set(titleLineObjs.slice(0, 2).map(l => l.text));
+        const ingredients = [];
+        const directions = [];
+        let inDir = false;
+
+        for (const obj of lineObjs) {
+          const line = obj.text;
+          if (titleSet.has(line) || isJunkLine(line)) continue;
+          if (/^(directions|instructions|method|preheat|heat oven|in a (large|medium|small) bowl|cream butter)/i.test(line)) {
+            inDir = true;
+          }
+          if (inDir) {
+            directions.push(line);
+          } else if (line.length < 110 && !/^(yield|makes|prep|bake)/i.test(line)) {
+            ingredients.push(line);
+          }
+        }
+
+        if (ingredients.length >= 2) {
+          const image = await renderPageThumbnail(page);
+          await addDoc(cookieBooksColRef, {
+            title,
+            year: String(year),
+            sourceUrl,
+            image,
+            ingredients,
+            directions: directions.length ? directions : [pageText],
+            createdAtMs: Date.now()
+          });
+          savedCount++;
+        }
+      }
+
+      statusEl.textContent = `Done! Saved ${savedCount} recipes from the ${year} Cookie Book.`;
+      showToast(`Imported ${savedCount} recipes from ${year}!`);
+      document.getElementById('cookieYearFilter').value = String(year);
+      switchMode('cookies');
+    }
+
+    window.openSettings = () => {
+      document.getElementById('workerUrlInput').value = localStorage.getItem('recipeWorkerUrl') || '';
+      document.getElementById('settingsModal').classList.remove('hidden');
+    };
+    window.closeSettings = () => document.getElementById('settingsModal').classList.add('hidden');
+    window.saveSettings = () => {
+      localStorage.setItem('recipeWorkerUrl', document.getElementById('workerUrlInput').value.trim());
+      closeSettings();
+      showToast('Settings saved!');
+    };
+  </script>
+</body>
+</html>
