@@ -1214,19 +1214,28 @@
       const isJunkLine = (t) =>
         /^[\d\s\-–—|/]+$/.test(t) ||
         /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
+        /^0?\s*freezes\s+well/i.test(t) ||
         isCookieStopLine(t) ||
         t.length < 3;
 
-      const candidateTitleLines = lines.filter(l => !isJunkLine(l.text) && l.text.length < 70);
-      if (candidateTitleLines.length < 3) return null;
+      const candidateTitleLines = lines.filter(l =>
+        !isJunkLine(l.text) &&
+        !isIngredientStartLine(l.text) &&
+        !isDirectionStartLine(l.text) &&
+        l.text.length < 70
+      );
 
-      const maxFont = Math.max(...candidateTitleLines.map(l => l.fontSize));
-      const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
-      const title = titleLineObjs.length
-        ? titleLineObjs.slice(0, 2).map(l => l.text).join(' ')
-        : (candidateTitleLines[0]?.text || fallbackTitle);
+      let title = fallbackTitle;
+      let titleSet = new Set();
 
-      const titleSet = new Set(titleLineObjs.slice(0, 2).map(l => l.text));
+      if (candidateTitleLines.length > 0) {
+        const maxFont = Math.max(...candidateTitleLines.map(l => l.fontSize));
+        const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
+        const picked = titleLineObjs.slice(0, 2);
+        title = picked.map(l => l.text).join(' ');
+        titleSet = new Set(picked.map(l => l.text));
+      }
+
       const rawIngredients = [];
       const rawDirections = [];
       let inDir = false;
