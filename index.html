@@ -7,7 +7,11 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
     tailwind.config = {
       theme: {
         extend: {
@@ -66,19 +70,27 @@
     </button>
 
     <div class="bg-white border border-cream-300 rounded-full px-4 py-1.5 shadow-sm text-center min-w-0">
-      <div class="text-sm font-bold text-sage-800 leading-tight truncate">All Recipes</div>
+      <div id="headerTitle" class="text-sm font-bold text-sage-800 leading-tight truncate">All Recipes</div>
       <div id="recipeCount" class="text-[11px] text-sage-500 leading-tight">0 recipes</div>
     </div>
 
-    <button onclick="openAddModal()" class="w-10 h-10 shrink-0 rounded-full bg-sage-600 text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="Add Recipe">
+    <button id="headerAddBtn" onclick="handleHeaderAdd()" class="w-10 h-10 shrink-0 rounded-full bg-sage-600 text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="Add">
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
     </button>
   </header>
 
-  <!-- Quick Filters & Pick Dinner -->
-  <div class="px-3 pt-2.5 pb-1.5 flex items-center gap-2 overflow-x-auto hide-scrollbar">
+  <!-- Mode Switcher (All Recipes | Cookie Books) -->
+  <div class="px-3 pt-2.5 max-w-2xl w-full mx-auto">
+    <div class="grid grid-cols-2 bg-white border border-cream-300 rounded-full p-1 shadow-sm">
+      <button id="modeBtn-recipes" onclick="switchMode('recipes')" class="py-1.5 rounded-full text-xs font-bold transition bg-sage-600 text-white">All Recipes</button>
+      <button id="modeBtn-cookies" onclick="switchMode('cookies')" class="py-1.5 rounded-full text-xs font-bold transition text-sage-700">Cookie Books</button>
+    </div>
+  </div>
+
+  <!-- Quick Filters for All Recipes -->
+  <div id="recipesControls" class="px-3 pt-2.5 pb-1.5 flex items-center gap-2 overflow-x-auto hide-scrollbar max-w-2xl w-full mx-auto">
     <button onclick="pickRandomDinner()" class="shrink-0 bg-sage-700 text-cream-50 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition">
-      🎲 Pick Dinner
+      Pick Dinner
     </button>
     <select id="sortSelect" onchange="renderList()" class="shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-medium px-2.5 py-1.5 rounded-full focus:outline-none">
       <option value="alpha">A–Z</option>
@@ -90,10 +102,27 @@
     <div id="tagFilters" class="flex items-center gap-1.5 shrink-0"></div>
   </div>
 
+  <!-- Controls for Cookie Books -->
+  <div id="cookiesControls" class="hidden px-3 pt-2.5 pb-1.5 flex items-center gap-2 overflow-x-auto hide-scrollbar max-w-2xl w-full mx-auto">
+    <select id="cookieYearFilter" onchange="renderList()" class="shrink-0 bg-white border border-cream-300 text-sage-800 text-xs font-semibold px-3 py-1.5 rounded-full focus:outline-none">
+      <option value="All">All Years</option>
+      <option value="2026">2026 Cookie Book</option>
+      <option value="2025">2025 Cookie Book</option>
+      <option value="2024">2024 Cookie Book</option>
+      <option value="2023">2023 Cookie Book</option>
+      <option value="2022">2022 Cookie Book</option>
+    </select>
+    <button onclick="openCookieImportModal()" class="shrink-0 bg-sage-700 text-cream-50 text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm active:scale-95 transition">
+      + Import Book PDF
+    </button>
+    <a href="https://www.we-energies.com/recipes/archive" target="_blank" class="shrink-0 bg-white border border-cream-300 text-sage-700 text-xs font-semibold px-3 py-1.5 rounded-full">
+      Archive ↗
+    </a>
+  </div>
+
   <!-- Active Timer Bar -->
-  <div id="timerBar" class="hidden mx-3 my-1 bg-sage-800 text-cream-50 rounded-xl px-3.5 py-2 flex items-center justify-between shadow-md">
+  <div id="timerBar" class="hidden mx-3 my-1 bg-sage-800 text-cream-50 rounded-xl px-3.5 py-2 flex items-center justify-between shadow-md max-w-2xl w-[calc(100%-1.5rem)] self-center">
     <div class="flex items-center gap-2 text-sm font-semibold">
-      <span>⏱</span>
       <span id="timerLabel">Timer</span>
       <span id="timerDisplay" class="font-mono text-base tracking-wider">00:00</span>
     </div>
@@ -121,9 +150,9 @@
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
       </button>
       <div class="flex items-center gap-1.5 bg-white border border-cream-300 rounded-full px-2 py-1 shadow-sm">
-        <button id="wakeLockBtn" onclick="toggleWakeLock()" class="px-2.5 py-1 rounded-full text-xs font-semibold text-sage-700 hover:bg-sage-50" title="Keep screen awake">☀ Cook Mode</button>
-        <button onclick="markMadeToday()" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sage-600 text-white active:scale-95 transition">✓ Made It</button>
-        <button onclick="editCurrentRecipe()" class="w-8 h-8 rounded-full flex items-center justify-center text-sage-700 hover:bg-sage-50" title="Edit">
+        <button id="wakeLockBtn" onclick="toggleWakeLock()" class="px-2.5 py-1 rounded-full text-xs font-semibold text-sage-700 hover:bg-sage-50" title="Keep screen awake">Cook Mode</button>
+        <button id="detailActionBtn" onclick="handleDetailAction()" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sage-600 text-white active:scale-95 transition">Made It</button>
+        <button id="detailEditBtn" onclick="editCurrentRecipe()" class="w-8 h-8 rounded-full flex items-center justify-center text-sage-700 hover:bg-sage-50" title="Edit">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 14.536 9 15l.464-3.536z"/></svg>
         </button>
       </div>
@@ -158,7 +187,7 @@
             Fetch &amp; Strip Blog Fluff
           </button>
           <p id="urlStatus" class="text-xs text-sage-600 min-h-[16px]"></p>
-          <p class="text-[11px] text-sage-500">Uses a 4-proxy free CORS fallback chain by default, or your custom Cloudflare Worker URL from Settings. Extracts clean ingredients &amp; directions automatically.</p>
+          <p class="text-[11px] text-sage-500">Uses your private Cloudflare Worker by default, with a free CORS proxy fallback chain if needed.</p>
         </div>
 
         <!-- Text / Gemini Tab -->
@@ -186,6 +215,7 @@
         <!-- Manual / Review Form Tab -->
         <div id="panel-manual" class="hidden space-y-3">
           <input id="editId" type="hidden" />
+          <input id="editCollection" type="hidden" value="recipes" />
           <div>
             <label class="block text-xs font-bold text-sage-700 mb-1">Title</label>
             <input id="editTitle" type="text" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
@@ -239,6 +269,47 @@
     </div>
   </div>
 
+  <!-- Cookie Book PDF Importer Modal -->
+  <div id="cookieImportModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center">
+    <div class="bg-cream-100 w-full max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-cream-300 bg-white">
+        <h2 class="text-base font-bold text-sage-900">Import Cookie Book PDF</h2>
+        <button onclick="closeCookieImportModal()" class="w-8 h-8 rounded-full bg-cream-100 border border-cream-300 flex items-center justify-center text-sage-700">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wide text-sage-700 mb-1">Select Year</label>
+          <select id="importCookieYear" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2.5 text-sm font-semibold text-sage-900">
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+            <option value="2022">2022</option>
+          </select>
+        </div>
+
+        <button onclick="fetchCookieBookPdf()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm active:scale-[0.99] transition">
+          Fetch PDF Automatically (via Worker)
+        </button>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-cream-300"></div>
+          <span class="shrink mx-3 text-[11px] font-bold uppercase text-sage-500">Or Upload File</span>
+          <div class="flex-grow border-t border-cream-300"></div>
+        </div>
+
+        <div class="bg-white border-2 border-dashed border-cream-300 rounded-xl p-4 text-center space-y-2">
+          <input id="cookiePdfFileInput" type="file" accept=".pdf" class="block w-full text-xs text-sage-700 file:mr-3 file:py-2 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-sage-100 file:text-sage-800" />
+          <button onclick="uploadCookieBookPdf()" class="w-full bg-cream-200 text-sage-900 font-semibold py-2 rounded-xl text-xs">
+            Parse Uploaded PDF
+          </button>
+        </div>
+
+        <p id="cookieImportStatus" class="text-xs text-sage-700 min-h-[18px]"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
     <div class="bg-cream-100 w-full max-w-md rounded-2xl overflow-hidden shadow-xl">
@@ -248,9 +319,9 @@
       </div>
       <div class="p-4 space-y-4">
         <div>
-          <label class="block text-xs font-bold text-sage-700 mb-1">Custom Cloudflare Worker URL (Optional)</label>
-          <input id="workerUrlInput" type="url" placeholder="https://your-worker.workers.dev/?url=" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
-          <p class="text-[11px] text-sage-500 mt-1">Leave blank to use the built-in 4-proxy free fallback chain.</p>
+          <label class="block text-xs font-bold text-sage-700 mb-1">Cloudflare Worker URL</label>
+          <input id="workerUrlInput" type="url" placeholder="https://recipe-proxy.haugenmd15.workers.dev/?url=" class="w-full bg-white border border-cream-300 rounded-xl px-3 py-2 text-sm" />
+          <p class="text-[11px] text-sage-500 mt-1">Your private Worker is already set as the default for all devices. Leave blank to use it.</p>
         </div>
         <button onclick="saveSettings()" class="w-full bg-sage-600 text-white font-semibold py-2.5 rounded-xl text-sm">Save Settings</button>
       </div>
@@ -263,7 +334,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp
+      getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // ---------- Firebase Setup (Shared with Movie Portal) ----------
@@ -276,14 +347,20 @@
       appId: "1:572039151592:web:e05a8f2cbed8a89557ee5d"
     };
 
+    const DEFAULT_WORKER_URL = 'https://recipe-proxy.haugenmd15.workers.dev/?url=';
+
     const app = initializeApp(GITHUB_FIREBASE_CONFIG);
     const db = getFirestore(app);
     const recipesColRef = collection(db, 'recipes');
+    const cookieBooksColRef = collection(db, 'cookieBooks');
 
     // ---------- App State ----------
+    let currentMode = 'recipes'; // 'recipes' | 'cookies'
     let recipes = [];
+    let cookieRecipes = [];
     let activeTag = 'All';
     let currentRecipe = null;
+    let currentCollection = 'recipes';
     let currentScale = 1;
     let activeDetailTab = 'ingredients';
     let wakeLock = null;
@@ -292,33 +369,45 @@
 
     const SMART_TAGS = ['All', 'Air Fryer', 'One-Pan', 'Slow Cooker', 'Grill', 'Weeknight', 'Kid-Approved'];
 
-    // Live sync listener
+    // Live sync: Main Recipes
     onSnapshot(recipesColRef, (snapshot) => {
       recipes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       document.getElementById('syncBadge').className = 'shrink-0 w-3 h-3 rounded-full bg-emerald-500';
       document.getElementById('syncBadge').title = 'Synced live with Firebase';
       renderTagFilters();
-      renderList();
-      if (currentRecipe) {
+      if (currentMode === 'recipes') renderList();
+      if (currentRecipe && currentCollection === 'recipes') {
         const updated = recipes.find(r => r.id === currentRecipe.id);
-        if (updated) {
-          currentRecipe = updated;
-          renderDetail();
-        }
+        if (updated) { currentRecipe = updated; renderDetail(); }
       }
     }, (err) => {
-      console.error('Firestore sync error:', err);
+      console.error('Firestore recipes error:', err);
       document.getElementById('syncBadge').className = 'shrink-0 w-3 h-3 rounded-full bg-red-500';
-      document.getElementById('syncBadge').title = 'Firebase sync error';
+    });
+
+    // Live sync: Cookie Books
+    onSnapshot(cookieBooksColRef, (snapshot) => {
+      cookieRecipes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (currentMode === 'cookies') renderList();
+      if (currentRecipe && currentCollection === 'cookieBooks') {
+        const updated = cookieRecipes.find(r => r.id === currentRecipe.id);
+        if (updated) { currentRecipe = updated; renderDetail(); }
+      }
+    }, (err) => {
+      console.error('Firestore cookieBooks error:', err);
     });
 
     // ---------- Helpers ----------
+    function getWorkerUrl() {
+      return localStorage.getItem('recipeWorkerUrl') || DEFAULT_WORKER_URL;
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add('hidden'), 2400);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
     function escapeHtml(str = '') {
@@ -355,9 +444,29 @@
       return escapeHtml(text).replace(/(\d+)\s*(?:to\s*(\d+)\s*)?(min(?:ute)?s?|hr|hours?)/gi, (match, n1, n2, unit) => {
         const num = Number(n2 || n1);
         const seconds = /hr|hour/i.test(unit) ? num * 3600 : num * 60;
-        return `<button onclick="event.stopPropagation(); startTimer(${seconds}, '${escapeHtml(match)}')" class="inline-flex items-center gap-0.5 text-sage-700 font-bold underline decoration-sage-400 underline-offset-2">${match} ⏱</button>`;
+        return `<button onclick="event.stopPropagation(); startTimer(${seconds}, '${escapeHtml(match)}')" class="inline-flex items-center gap-0.5 text-sage-700 font-bold underline decoration-sage-400 underline-offset-2">${match}</button>`;
       });
     }
+
+    // ---------- Mode Switching ----------
+    window.switchMode = (mode) => {
+      currentMode = mode;
+      document.getElementById('modeBtn-recipes').className = mode === 'recipes'
+        ? 'py-1.5 rounded-full text-xs font-bold transition bg-sage-600 text-white'
+        : 'py-1.5 rounded-full text-xs font-bold transition text-sage-700';
+      document.getElementById('modeBtn-cookies').className = mode === 'cookies'
+        ? 'py-1.5 rounded-full text-xs font-bold transition bg-sage-600 text-white'
+        : 'py-1.5 rounded-full text-xs font-bold transition text-sage-700';
+      document.getElementById('recipesControls').classList.toggle('hidden', mode !== 'recipes');
+      document.getElementById('cookiesControls').classList.toggle('hidden', mode !== 'cookies');
+      document.getElementById('headerTitle').textContent = mode === 'recipes' ? 'All Recipes' : 'Cookie Books';
+      renderList();
+    };
+
+    window.handleHeaderAdd = () => {
+      if (currentMode === 'cookies') openCookieImportModal();
+      else openAddModal();
+    };
 
     // ---------- Rendering ----------
     function renderTagFilters() {
@@ -378,8 +487,41 @@
 
     window.renderList = () => {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      const sort = document.getElementById('sortSelect').value;
+      const listEl = document.getElementById('recipeList');
 
+      if (currentMode === 'cookies') {
+        const yr = document.getElementById('cookieYearFilter').value;
+        let filtered = cookieRecipes.filter(r => {
+          if (yr !== 'All' && String(r.year) !== yr) return false;
+          if (!q) return true;
+          const hay = [r.title, r.year, ...(r.ingredients || [])].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+        filtered.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+        document.getElementById('recipeCount').textContent = `${filtered.length} cookie${filtered.length === 1 ? '' : 's'}`;
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="text-center py-16 text-sage-500 px-4">
+              <p class="text-sm font-semibold">No Cookie Book recipes loaded yet.</p>
+              <p class="text-xs mt-1">Tap <strong>+ Import Book PDF</strong> above to load a We Energies Cookie Book (2022–2026).</p>
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(r => `
+          <button onclick="openDetail('${r.id}', 'cookieBooks')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-3 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
+            <div class="w-12 h-12 rounded-xl bg-sage-100 text-sage-700 flex items-center justify-center text-xs font-extrabold shrink-0">${escapeHtml(String(r.year || ''))}</div>
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-sage-900 text-sm truncate">${escapeHtml(r.title || 'Untitled Cookie')}</div>
+              <div class="text-[11px] text-sage-500 truncate mt-0.5">WE Energies Cookie Book ${escapeHtml(String(r.year || ''))}</div>
+            </div>
+          </button>`).join('');
+        return;
+      }
+
+      // Main Recipes list
+      const sort = document.getElementById('sortSelect').value;
       let filtered = recipes.filter(r => {
         if (activeTag !== 'All' && !(r.tags || []).map(t => t.toLowerCase()).includes(activeTag.toLowerCase())) return false;
         if (!q) return true;
@@ -395,11 +537,9 @@
 
       document.getElementById('recipeCount').textContent = `${filtered.length} recipe${filtered.length === 1 ? '' : 's'}`;
 
-      const listEl = document.getElementById('recipeList');
       if (!filtered.length) {
         listEl.innerHTML = `
           <div class="text-center py-16 text-sage-500">
-            <div class="text-4xl mb-2">🍳</div>
             <p class="text-sm font-medium">No recipes found.</p>
             <p class="text-xs mt-1">Tap <strong>+</strong> to import from a URL, Gemini, or Paprika.</p>
           </div>`;
@@ -410,14 +550,14 @@
         const stars = '★'.repeat(r.rating || 0) + '☆'.repeat(5 - (r.rating || 0));
         const img = r.image
           ? `<img src="${escapeHtml(r.image)}" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-cream-200" onerror="this.style.display='none'" />`
-          : `<div class="w-16 h-16 rounded-xl bg-sage-100 text-sage-600 flex items-center justify-center text-2xl shrink-0">🍽</div>`;
+          : `<div class="w-16 h-16 rounded-xl bg-sage-100 text-sage-600 flex items-center justify-center text-xs font-bold shrink-0">REC</div>`;
         const meta = [
           (r.tags && r.tags.length) ? r.tags.slice(0, 2).join(' · ') : 'Uncategorized',
           r.lastMade ? `Made ${r.lastMade}` : ''
         ].filter(Boolean).join(' • ');
 
         return `
-          <button onclick="openDetail('${r.id}')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
+          <button onclick="openDetail('${r.id}', 'recipes')" class="w-full text-left bg-white border border-cream-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-sm active:scale-[0.99] transition">
             ${img}
             <div class="min-w-0 flex-1">
               <div class="font-bold text-sage-900 text-sm truncate">${escapeHtml(r.title || 'Untitled Recipe')}</div>
@@ -433,12 +573,14 @@
       if (!pool.length) return showToast('No recipes to pick from yet!');
       const pick = pool[Math.floor(Math.random() * pool.length)];
       showToast(`Tonight's pick: ${pick.title}`);
-      openDetail(pick.id);
+      openDetail(pick.id, 'recipes');
     };
 
     // ---------- Recipe Detail ----------
-    window.openDetail = (id) => {
-      currentRecipe = recipes.find(r => r.id === id);
+    window.openDetail = (id, col = 'recipes') => {
+      currentCollection = col;
+      const list = col === 'cookieBooks' ? cookieRecipes : recipes;
+      currentRecipe = list.find(r => r.id === id);
       if (!currentRecipe) return;
       currentScale = 1;
       activeDetailTab = 'ingredients';
@@ -454,15 +596,43 @@
       updateWakeLockUI();
     };
 
+    window.handleDetailAction = async () => {
+      if (!currentRecipe) return;
+      if (currentCollection === 'cookieBooks') {
+        const copy = {
+          title: currentRecipe.title || 'Untitled Cookie',
+          prepTime: currentRecipe.prepTime || '',
+          cookTime: currentRecipe.cookTime || '',
+          servings: currentRecipe.servings || '',
+          sourceUrl: currentRecipe.sourceUrl || '',
+          image: currentRecipe.image || '',
+          tags: [`Cookie Book ${currentRecipe.year || ''}`.trim(), 'Dessert'],
+          ingredients: currentRecipe.ingredients || [],
+          directions: currentRecipe.directions || [],
+          notes: currentRecipe.notes || '',
+          rating: 0,
+          cookCount: 0,
+          createdAtMs: Date.now()
+        };
+        await addDoc(recipesColRef, copy);
+        showToast('Copied to All Recipes!');
+      } else {
+        await markMadeToday();
+      }
+    };
+
     function renderDetail() {
       const r = currentRecipe;
       if (!r) return;
+      const isCookie = currentCollection === 'cookieBooks';
+      document.getElementById('detailActionBtn').textContent = isCookie ? 'Copy to My Recipes' : 'Made It';
+
       const sourceHost = (() => {
         try { return new URL(r.sourceUrl).hostname.replace(/^www\./, ''); } catch { return ''; }
       })();
-      const starHtml = [1,2,3,4,5].map(n =>
+      const starHtml = !isCookie ? [1,2,3,4,5].map(n =>
         `<button onclick="setRating(${n})" class="text-lg ${(r.rating || 0) >= n ? 'text-amber-500' : 'text-cream-300'}">★</button>`
-      ).join('');
+      ).join('') : `<span class="text-xs font-semibold text-sage-600 bg-sage-100 px-2.5 py-0.5 rounded-full">WE Energies ${escapeHtml(String(r.year || ''))}</span>`;
 
       const ingHtml = (r.ingredients || []).map(line =>
         `<li onclick="this.classList.toggle('ingredient-done')" class="py-1.5 border-b border-cream-200 text-sm text-sage-900 cursor-pointer select-none">${escapeHtml(scaleIngredient(line, currentScale))}</li>`
@@ -485,10 +655,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3 mt-3 text-xs text-sage-700 font-medium">
-          ${r.prepTime ? `<span>🍴 ${escapeHtml(r.prepTime)}</span>` : ''}
-          ${r.cookTime ? `<span>🔥 ${escapeHtml(r.cookTime)}</span>` : ''}
-          ${r.servings ? `<span>👥 ${escapeHtml(r.servings)} servings</span>` : ''}
-          ${r.lastMade ? `<span class="bg-sage-100 text-sage-800 px-2 py-0.5 rounded-full">Last made: ${escapeHtml(r.lastMade)} (${r.cookCount || 1}×)</span>` : ''}
+          ${r.prepTime ? `<span>Prep: ${escapeHtml(r.prepTime)}</span>` : ''}
+          ${r.cookTime ? `<span>Cook: ${escapeHtml(r.cookTime)}</span>` : ''}
+          ${r.servings ? `<span>Yield: ${escapeHtml(r.servings)}</span>` : ''}
+          ${(!isCookie && r.lastMade) ? `<span class="bg-sage-100 text-sage-800 px-2 py-0.5 rounded-full">Last made: ${escapeHtml(r.lastMade)} (${r.cookCount || 1}×)</span>` : ''}
         </div>
 
         ${(r.tags && r.tags.length) ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${r.tags.map(t => `<span class="text-[11px] bg-white border border-cream-300 text-sage-700 px-2.5 py-0.5 rounded-full">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
@@ -509,19 +679,19 @@
           </div>
         ` : `
           <div class="mt-4 space-y-2.5">
-            <div class="text-[11px] text-sage-500 text-right">Tap a step to highlight · Tap blue times to start timer</div>
+            <div class="text-[11px] text-sage-500 text-right">Tap a step to highlight · Tap underlined times for timer</div>
             ${dirHtml}
           </div>
         `}
 
-        <!-- Kitchen Notes -->
+        ${!isCookie ? `
         <div class="mt-6 bg-white border border-cream-300 rounded-2xl p-3.5 shadow-sm">
           <div class="flex items-center justify-between mb-1.5">
             <h3 class="text-xs font-bold uppercase tracking-wide text-sage-700">Kitchen Notes &amp; Tweaks</h3>
             <button onclick="saveQuickNote()" class="text-xs font-semibold text-sage-600 underline">Save Note</button>
           </div>
           <textarea id="quickNoteInput" rows="3" placeholder="Add shared tweaks for you & Stacie..." class="w-full text-sm text-sage-900 bg-cream-50 border border-cream-200 rounded-xl p-2 focus:outline-none">${escapeHtml(r.notes || '')}</textarea>
-        </div>
+        </div>` : ''}
       `;
     }
 
@@ -529,13 +699,13 @@
     window.setScale = (m) => { currentScale = m; renderDetail(); };
 
     window.setRating = async (n) => {
-      if (!currentRecipe) return;
+      if (!currentRecipe || currentCollection !== 'recipes') return;
       await updateDoc(doc(db, 'recipes', currentRecipe.id), { rating: n });
       showToast(`Rated ${n}/5 stars`);
     };
 
     window.markMadeToday = async () => {
-      if (!currentRecipe) return;
+      if (!currentRecipe || currentCollection !== 'recipes') return;
       const today = new Date().toISOString().slice(0, 10);
       await updateDoc(doc(db, 'recipes', currentRecipe.id), {
         lastMade: today,
@@ -545,7 +715,7 @@
     };
 
     window.saveQuickNote = async () => {
-      if (!currentRecipe) return;
+      if (!currentRecipe || currentCollection !== 'recipes') return;
       const notes = document.getElementById('quickNoteInput').value.trim();
       await updateDoc(doc(db, 'recipes', currentRecipe.id), { notes });
       showToast('Kitchen note saved!');
@@ -572,10 +742,10 @@
     function updateWakeLockUI() {
       const btn = document.getElementById('wakeLockBtn');
       if (wakeLock) {
-        btn.textContent = '☀ Screen Awake';
+        btn.textContent = 'Screen Awake';
         btn.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-200 text-amber-900';
       } else {
-        btn.textContent = '☀ Cook Mode';
+        btn.textContent = 'Cook Mode';
         btn.className = 'px-2.5 py-1 rounded-full text-xs font-semibold text-sage-700 hover:bg-sage-50';
       }
     }
@@ -607,6 +777,7 @@
     // ---------- Add / Edit Modal ----------
     window.openAddModal = () => {
       clearForm();
+      document.getElementById('editCollection').value = 'recipes';
       switchAddTab('url');
       document.getElementById('addModal').classList.remove('hidden');
     };
@@ -632,8 +803,9 @@
       document.getElementById('paprikaStatus').textContent = '';
     }
 
-    function fillForm(data) {
+    function fillForm(data, col = 'recipes') {
       document.getElementById('editId').value = data.id || '';
+      document.getElementById('editCollection').value = col;
       document.getElementById('editTitle').value = data.title || '';
       document.getElementById('editPrep').value = data.prepTime || '';
       document.getElementById('editCook').value = data.cookTime || '';
@@ -651,11 +823,14 @@
     window.editCurrentRecipe = () => {
       if (!currentRecipe) return;
       document.getElementById('addModal').classList.remove('hidden');
-      fillForm(currentRecipe);
+      fillForm(currentRecipe, currentCollection);
     };
 
     window.saveRecipeForm = async () => {
       const id = document.getElementById('editId').value;
+      const colName = document.getElementById('editCollection').value || 'recipes';
+      const targetCol = colName === 'cookieBooks' ? cookieBooksColRef : recipesColRef;
+
       const payload = {
         title: document.getElementById('editTitle').value.trim() || 'Untitled Recipe',
         prepTime: document.getElementById('editPrep').value.trim(),
@@ -669,13 +844,13 @@
         notes: document.getElementById('editNotes').value.trim()
       };
       if (id) {
-        await updateDoc(doc(db, 'recipes', id), payload);
+        await updateDoc(doc(db, colName, id), payload);
         showToast('Recipe updated!');
       } else {
         payload.createdAtMs = Date.now();
         payload.rating = 0;
         payload.cookCount = 0;
-        await addDoc(recipesColRef, payload);
+        await addDoc(targetCol, payload);
         showToast('Recipe added!');
       }
       closeAddModal();
@@ -683,15 +858,16 @@
 
     window.deleteCurrentRecipe = async () => {
       const id = document.getElementById('editId').value;
+      const colName = document.getElementById('editCollection').value || 'recipes';
       if (!id || !confirm('Delete this recipe?')) return;
-      await deleteDoc(doc(db, 'recipes', id));
+      await deleteDoc(doc(db, colName, id));
       closeAddModal();
       closeDetail();
       showToast('Recipe deleted');
     };
 
-    // ---------- URL Importer (4-Proxy Fallback Chain) ----------
-    async function fetchWithTimeout(url, ms = 10000) {
+    // ---------- URL Importer ----------
+    async function fetchWithTimeout(url, ms = 12000) {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), ms);
       try {
@@ -761,34 +937,31 @@
       const statusEl = document.getElementById('urlStatus');
       if (!targetUrl) return;
 
-      const customWorker = localStorage.getItem('recipeWorkerUrl') || 'https://recipe-proxy.haugenmd15.workers.dev/?url=';
-      const proxies = customWorker
-        ? [{ name: 'Custom Worker', build: (u) => customWorker + encodeURIComponent(u), json: false }]
-        : [
-            { name: 'allorigins/get', build: (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, json: true },
-            { name: 'cors.lol', build: (u) => `https://api.cors.lol/?url=${encodeURIComponent(u)}`, json: false },
-            { name: 'allorigins/raw', build: (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`, json: false },
-            { name: 'thingproxy', build: (u) => `https://thingproxy.freeboard.io/fetch/${u}`, json: false }
-          ];
+      const worker = getWorkerUrl();
+      const proxies = [
+        { name: 'Cloudflare Worker', build: (u) => worker + encodeURIComponent(u), json: false },
+        { name: 'allorigins/get', build: (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, json: true },
+        { name: 'cors.lol', build: (u) => `https://api.cors.lol/?url=${encodeURIComponent(u)}`, json: false }
+      ];
 
       for (let i = 0; i < proxies.length; i++) {
         const p = proxies[i];
-        statusEl.textContent = `Fetching via ${p.name} (trying proxy ${i + 1} of ${proxies.length})...`;
+        statusEl.textContent = `Fetching via ${p.name}...`;
         try {
-          const res = await fetchWithTimeout(p.build(targetUrl), 10000);
+          const res = await fetchWithTimeout(p.build(targetUrl), 12000);
           const html = p.json ? (await res.json()).contents : await res.text();
           if (!html) continue;
           const recipe = extractRecipeFromHtml(html, targetUrl);
           if (recipe && recipe.title) {
             statusEl.textContent = 'Recipe extracted! Review and save below.';
-            fillForm(recipe);
+            fillForm(recipe, 'recipes');
             return;
           }
         } catch (err) {
           console.warn(`Proxy ${p.name} failed:`, err);
         }
       }
-      statusEl.textContent = 'Could not fetch this site via proxy. Try copying the recipe text into the "Paste Gemini / Text" tab.';
+      statusEl.textContent = 'Could not fetch this site. Try copying the recipe text into the "Paste Gemini / Text" tab.';
     };
 
     // ---------- Text / Gemini Parser ----------
@@ -808,7 +981,7 @@
         if (mode === 'ing') ingredients.push(l);
         else if (mode === 'dir') directions.push(l.replace(/^\d+[.)]\s*/, ''));
       }
-      fillForm({ title, ingredients, directions });
+      fillForm({ title, ingredients, directions }, 'recipes');
     };
 
     // ---------- Paprika .paprikarecipes Bulk Importer ----------
@@ -853,6 +1026,114 @@
         statusEl.textContent = 'Failed to parse .paprikarecipes file. Make sure it is a valid Paprika export.';
       }
     };
+
+    // ---------- WE Energies Cookie Book PDF Importer ----------
+    window.openCookieImportModal = () => {
+      document.getElementById('cookieImportStatus').textContent = '';
+      document.getElementById('cookieImportModal').classList.remove('hidden');
+    };
+    window.closeCookieImportModal = () => {
+      document.getElementById('cookieImportModal').classList.add('hidden');
+    };
+
+    window.fetchCookieBookPdf = async () => {
+      const year = document.getElementById('importCookieYear').value;
+      const statusEl = document.getElementById('cookieImportStatus');
+      const pdfUrl = `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`;
+      const workerUrl = getWorkerUrl() + encodeURIComponent(pdfUrl);
+
+      statusEl.textContent = `Fetching ${year} Cookie Book PDF via Cloudflare Worker...`;
+      try {
+        const res = await fetchWithTimeout(workerUrl, 25000);
+        const arrayBuffer = await res.arrayBuffer();
+        await parseAndSaveCookiePdf(arrayBuffer, year, pdfUrl);
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = `Could not fetch automatically (${err.message}). Download the PDF from the Archive link and use "Upload File" below.`;
+      }
+    };
+
+    window.uploadCookieBookPdf = async () => {
+      const file = document.getElementById('cookiePdfFileInput').files[0];
+      const year = document.getElementById('importCookieYear').value;
+      const statusEl = document.getElementById('cookieImportStatus');
+      if (!file) return statusEl.textContent = 'Select a PDF file first.';
+      const arrayBuffer = await file.arrayBuffer();
+      await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
+    };
+
+    async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
+      const statusEl = document.getElementById('cookieImportStatus');
+      if (!window.pdfjsLib) {
+        statusEl.textContent = 'PDF.js library did not load. Check your connection and reload.';
+        return;
+      }
+
+      statusEl.textContent = 'Reading PDF pages...';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let savedCount = 0;
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        statusEl.textContent = `Parsing page ${pageNum} of ${pdf.numPages}...`;
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+
+        // Group text items into rough lines
+        const lines = [];
+        let lastY = null;
+        let currentLine = '';
+        for (const item of textContent.items) {
+          const y = Math.round(item.transform[5]);
+          if (lastY !== null && Math.abs(y - lastY) > 6) {
+            if (currentLine.trim()) lines.push(currentLine.trim());
+            currentLine = item.str;
+          } else {
+            currentLine += (currentLine ? ' ' : '') + item.str;
+          }
+          lastY = y;
+        }
+        if (currentLine.trim()) lines.push(currentLine.trim());
+
+        const pageText = lines.join('\n');
+        // Heuristic: only save pages that look like a recipe
+        if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
+        if (lines.length < 6) continue;
+
+        const title = lines.find(l => l.length > 3 && l.length < 70 && !/^(page\s*\d+|cookie book|we energies|ingredients)/i.test(l)) || `Cookie Recipe (p. ${pageNum})`;
+        const ingredients = [];
+        const directions = [];
+        let inDir = false;
+
+        for (const line of lines) {
+          if (line === title) continue;
+          if (/^(directions|instructions|method|preheat|heat oven|in a (large|medium|small) bowl|cream butter)/i.test(line)) {
+            inDir = true;
+          }
+          if (inDir) {
+            directions.push(line);
+          } else if (line.length < 110 && !/^(ingredients?|yield|makes|prep|bake)/i.test(line)) {
+            ingredients.push(line);
+          }
+        }
+
+        if (ingredients.length >= 2) {
+          await addDoc(cookieBooksColRef, {
+            title,
+            year: String(year),
+            sourceUrl,
+            ingredients,
+            directions: directions.length ? directions : [pageText],
+            createdAtMs: Date.now()
+          });
+          savedCount++;
+        }
+      }
+
+      statusEl.textContent = `Done! Saved ${savedCount} recipes from the ${year} Cookie Book.`;
+      showToast(`Imported ${savedCount} recipes from ${year}!`);
+      document.getElementById('cookieYearFilter').value = String(year);
+      switchMode('cookies');
+    }
 
     // ---------- Settings ----------
     window.openSettings = () => {
