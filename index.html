@@ -1072,44 +1072,89 @@
       await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
     };
 
-    async function renderCookieCrop(page, half = 'top') {
-      const scale = 1.1;
-      const viewport = page.getViewport({ scale });
-      const fullCanvas = document.createElement('canvas');
-      fullCanvas.width = viewport.width;
-      fullCanvas.height = viewport.height;
-      const ctx = fullCanvas.getContext('2d');
-      await page.render({ canvasContext: ctx, viewport }).promise;
+    // Extracts the actual embedded cookie photo object directly from the PDF page
+    async function extractCookiePhoto(page) {
+      try {
+        const ops = await page.getOperatorList();
+        const OPS = pdfjsLib.OPS;
+        let bestImg = null;
+        let bestArea = 0;
 
-      // Crop strictly to the left cookie photo column (approx. 0%–27% width)
-      const cropW = Math.round(viewport.width * 0.27);
-      let srcY = 0;
-      let cropH = Math.round(viewport.height * 0.48);
+        for (let i = 0; i < ops.fnArray.length; i++) {
+          const fn = ops.fnArray[i];
+          if (fn === OPS.paintImageXObject || fn === OPS.paintJpegXObject) {
+            const name = ops.argsArray[i][0];
+            const img = await new Promise((resolve) => {
+              try {
+                page.objs.get(name, (obj) => resolve(obj || null));
+              } catch {
+                resolve(null);
+              }
+            });
+            if (!img || !img.width || !img.height) continue;
 
-      if (half === 'bottom') {
-        srcY = Math.round(viewport.height * 0.50);
-        cropH = Math.round(viewport.height * 0.48);
-      } else if (half === 'full') {
-        srcY = 0;
-        cropH = Math.round(viewport.height * 0.55);
+            // Skip tiny icons/logos and giant full-page scanned backgrounds
+            const w = img.width;
+            const h = img.height;
+            const area = w * h;
+            const ratio = w / h;
+            if (w < 120 || h < 120) continue;
+            if (ratio > 2.2 || ratio < 0.45) continue;
+            if (area > bestArea) {
+              bestArea = area;
+              bestImg = img;
+            }
+          }
+        }
+
+        if (!bestImg) return '';
+
+        const srcCanvas = document.createElement('canvas');
+        srcCanvas.width = bestImg.width;
+        srcCanvas.height = bestImg.height;
+        const srcCtx = srcCanvas.getContext('2d');
+
+        if (bestImg.bitmap) {
+          srcCtx.drawImage(bestImg.bitmap, 0, 0);
+        } else if (bestImg.data) {
+          const imgData = srcCtx.createImageData(bestImg.width, bestImg.height);
+          const expectedRgba = bestImg.width * bestImg.height * 4;
+          if (bestImg.data.length === expectedRgba) {
+            imgData.data.set(bestImg.data);
+          } else {
+            // Convert RGB -> RGBA
+            let p = 0;
+            for (let j = 0; j < bestImg.data.length; j += 3) {
+              imgData.data[p++] = bestImg.data[j];
+              imgData.data[p++] = bestImg.data[j + 1];
+              imgData.data[p++] = bestImg.data[j + 2];
+              imgData.data[p++] = 255;
+            }
+          }
+          srcCtx.putImageData(imgData, 0, 0);
+        } else {
+          return '';
+        }
+
+        // Fit centered inside a crisp 240x240 JPEG thumbnail
+        const target = 240;
+        const out = document.createElement('canvas');
+        out.width = target;
+        out.height = target;
+        const outCtx = out.getContext('2d');
+        outCtx.fillStyle = '#ffffff';
+        outCtx.fillRect(0, 0, target, target);
+
+        const fit = Math.max(target / srcCanvas.width, target / srcCanvas.height);
+        const dw = srcCanvas.width * fit;
+        const dh = srcCanvas.height * fit;
+        outCtx.drawImage(srcCanvas, (target - dw) / 2, (target - dh) / 2, dw, dh);
+
+        return out.toDataURL('image/jpeg', 0.78);
+      } catch (e) {
+        console.warn('Image extract skipped:', e);
+        return '';
       }
-
-      const outCanvas = document.createElement('canvas');
-      const targetSize = 240;
-      outCanvas.width = targetSize;
-      outCanvas.height = targetSize;
-      const outCtx = outCanvas.getContext('2d');
-      outCtx.fillStyle = '#ffffff';
-      outCtx.fillRect(0, 0, targetSize, targetSize);
-
-      const fit = Math.min(targetSize / cropW, targetSize / cropH);
-      const dw = cropW * fit;
-      const dh = cropH * fit;
-      const dx = (targetSize - dw) / 2;
-      const dy = (targetSize - dh) / 2;
-      outCtx.drawImage(fullCanvas, 0, srcY, cropW, cropH, dx, dy, dw, dh);
-
-      return outCanvas.toDataURL('image/jpeg', 0.72);
     }
 
     async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
@@ -1193,7 +1238,7 @@
         }
 
         if (ingredients.length >= 2) {
-          const image = await renderCookieCrop(page, 'top');
+          const image = await extractCookiePhoto(page);
           await addDoc(cookieBooksColRef, {
             title,
             year: String(year),
