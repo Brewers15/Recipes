@@ -1072,14 +1072,44 @@
       await parseAndSaveCookiePdf(arrayBuffer, year, `https://www.we-energies.com/recipes/pdf/cookiebook${year}.pdf`);
     };
 
-    async function renderPageThumbnail(page) {
-      const viewport = page.getViewport({ scale: 0.75 });
-      const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext('2d');
+    async function renderCookieCrop(page, half = 'top') {
+      const scale = 1.1;
+      const viewport = page.getViewport({ scale });
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = viewport.width;
+      fullCanvas.height = viewport.height;
+      const ctx = fullCanvas.getContext('2d');
       await page.render({ canvasContext: ctx, viewport }).promise;
-      return canvas.toDataURL('image/jpeg', 0.62);
+
+      // Crop strictly to the left cookie photo column (approx. 0%–27% width)
+      const cropW = Math.round(viewport.width * 0.27);
+      let srcY = 0;
+      let cropH = Math.round(viewport.height * 0.48);
+
+      if (half === 'bottom') {
+        srcY = Math.round(viewport.height * 0.50);
+        cropH = Math.round(viewport.height * 0.48);
+      } else if (half === 'full') {
+        srcY = 0;
+        cropH = Math.round(viewport.height * 0.55);
+      }
+
+      const outCanvas = document.createElement('canvas');
+      const targetSize = 240;
+      outCanvas.width = targetSize;
+      outCanvas.height = targetSize;
+      const outCtx = outCanvas.getContext('2d');
+      outCtx.fillStyle = '#ffffff';
+      outCtx.fillRect(0, 0, targetSize, targetSize);
+
+      const fit = Math.min(targetSize / cropW, targetSize / cropH);
+      const dw = cropW * fit;
+      const dh = cropH * fit;
+      const dx = (targetSize - dw) / 2;
+      const dy = (targetSize - dh) / 2;
+      outCtx.drawImage(fullCanvas, 0, srcY, cropW, cropH, dx, dy, dw, dh);
+
+      return outCanvas.toDataURL('image/jpeg', 0.72);
     }
 
     async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
@@ -1163,7 +1193,7 @@
         }
 
         if (ingredients.length >= 2) {
-          const image = await renderPageThumbnail(page);
+          const image = await renderCookieCrop(page, 'top');
           await addDoc(cookieBooksColRef, {
             title,
             year: String(year),
