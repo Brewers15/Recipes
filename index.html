@@ -424,7 +424,8 @@
       const t = (str || '').trim();
       if (!t) return false;
       if (isSubmittedByLine(t)) return true;
-      if (/^(power\s+plant|our\s+plant|line\s+mechanic|we\s+energies\s+is|customer\s+service\s+rep|in\s+1907,\s+our\s+company)/i.test(t)) return true;
+      if (/^(power\s+plant|our\s+plant|line\s+mechanic|we\s+energies\s+is|customer\s+service\s+rep|in\s+1907,\s+our\s+company|milwaukee\s+is\s+the\s+location)/i.test(t)) return true;
+      if (/\b(location\s+of\s+our\s+headquarter|our\s+headquarters|our\s+company)\b/i.test(t)) return true;
       return false;
     }
 
@@ -447,8 +448,10 @@
     }
 
     function isFoodTitleKeyword(t) {
-      return /(cookie|bar|brownie|cake|tart|bark|drop|square|fudge|ball|bite|blondie|macaroon|biscotti|shortbread|crinkle|snickerdoodle|thumbprint|pinwheel|puff|treat|brittle|toffee|crisps?|pie|cupcake|muffin|scone|kiss|cluster|chew|meltaway|spritz|ginger|snap|cup|pretzel|popcorn|mix)/i.test(t);
+      return /(cookie|bar|brownie|cake|tart|bark|drop|square|fudge|ball|bite|blondie|macaroon|biscotti|shortbread|crinkle|snickerdoodle|thumbprint|pinwheel|puff|treat|brittle|toffee|crisps?|pie|cupcake|muffin|scone|kiss|cluster|chew|meltaway|spritz|ginger|snap|cup|pretzel|popcorn|mix|torte|rosette|wafer|kringle|kolaczki|lebkuchen|pfeffernusse|pizzelle|meringue|truffle)/i.test(t);
     }
+
+    const KNOWN_WI_CITIES = /^(appleton|brookfield|burlington|cedarburg|east\s+troy|elkhart\s+lake|fort\s+atkinson|fond\s+du\s+lac|green\s+bay|hartford|janesville|kenosha|la\s+crosse|madison|manitowoc|menomonee\s+falls|mequon|milwaukee|montello|neenah|new\s+berlin|oconomowoc|oshkosh|pewaukee|port\s+washington|racine|sheboygan|stevens\s+point|sun\s+prairie|waukesha|wausau|wauwatosa|west\s+allis|west\s+bend|whitefish\s+bay)$/i;
 
     function isBadTitleLine(t) {
       const trimmed = (t || '').trim();
@@ -456,10 +459,10 @@
       if (isJunkLine(trimmed) || isIngredientStartLine(trimmed) || isDirectionStartLine(trimmed)) return true;
       if (/^[a-z]/.test(trimmed)) return true;
       if (trimmed.includes(';') || (trimmed.match(/\./g) || []).length >= 2) return true;
-      if (trimmed.length >= 70) return true;
-      if (/\b(our\s+company|in\s+1907|until\s+smooth|spreadable)\b/i.test(trimmed)) return true;
-      // Skip standalone single-word city names (e.g., "Appleton", "Brookfield", "Burlington") that lack a food keyword
-      if (!trimmed.includes(' ') && !isFoodTitleKeyword(trimmed)) return true;
+      if (trimmed.length >= 60) return true;
+      if (/\b(our\s+company|in\s+1907|location\s+of\s+our|headquarter|until\s+smooth|spreadable)\b/i.test(trimmed)) return true;
+      if (KNOWN_WI_CITIES.test(trimmed)) return true;
+      if (!isFoodTitleKeyword(trimmed)) return true;
       return false;
     }
 
@@ -1242,10 +1245,8 @@
       let titleSet = new Set();
 
       if (candidateTitleLines.length > 0) {
-        const foodMatches = candidateTitleLines.filter(l => isFoodTitleKeyword(l.text));
-        const pool = foodMatches.length > 0 ? foodMatches : candidateTitleLines;
-        const maxFont = Math.max(...pool.map(l => l.fontSize));
-        const titleLineObjs = pool.filter(l => l.fontSize >= maxFont - 1.5);
+        const maxFont = Math.max(...candidateTitleLines.map(l => l.fontSize));
+        const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
         const picked = titleLineObjs.slice(0, 2);
         title = picked.map(l => l.text).join(' ');
         titleSet = new Set(picked.map(l => l.text));
