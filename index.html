@@ -448,10 +448,18 @@
     }
 
     function isFoodTitleKeyword(t) {
-      return /(cookie|bar|brownie|cake|tart|bark|drop|square|fudge|ball|bite|blondie|macaroon|biscotti|shortbread|crinkle|snickerdoodle|thumbprint|pinwheel|puff|treat|brittle|toffee|crisps?|pie|cupcake|muffin|scone|kiss|cluster|chew|meltaway|spritz|ginger|snap|cup|pretzel|popcorn|mix|torte|rosette|wafer|kringle|kolaczki|lebkuchen|pfeffernusse|pizzelle|meringue|truffle)/i.test(t);
+      return /(cookie|bar|brownie|cake|tart|bark|drop|square|fudge|ball|bite|blondie|macaroon|biscotti|shortbread|crinkle|snickerdoodle|thumbprint|pinwheel|puff|treat|brittle|toffee|crisps?|pie|cupcake|muffin|scone|kiss|cluster|chew|meltaway|spritz|ginger|snap|cup|pretzel|popcorn|mix|torte|rosette|wafer|kringle|kolaczki|lebkuchen|pfeffernusse|pizzelle|meringue|truffle|round|dream|swirl|wreath|star|bonbon)/i.test(t);
     }
 
-    const KNOWN_WI_CITIES = /^(appleton|brookfield|burlington|cedarburg|east\s+troy|elkhart\s+lake|fort\s+atkinson|fond\s+du\s+lac|green\s+bay|hartford|janesville|kenosha|la\s+crosse|madison|manitowoc|menomonee\s+falls|mequon|milwaukee|montello|neenah|new\s+berlin|oconomowoc|oshkosh|pewaukee|port\s+washington|racine|sheboygan|stevens\s+point|sun\s+prairie|waukesha|wausau|wauwatosa|west\s+allis|west\s+bend|whitefish\s+bay)$/i;
+    const KNOWN_WI_CITIES_GLOBAL = /\b(appleton|brookfield|burlington|cedarburg|east\s+troy|elkhart\s+lake|fort\s+atkinson|fond\s+du\s+lac|green\s+bay|hartford|janesville|kenosha|la\s+crosse|madison|manitowoc|menomonee\s+falls|mequon|milwaukee|montello|neenah|new\s+berlin|oconomowoc|oshkosh|pewaukee|port\s+washington|racine|sheboygan|stevens\s+point|sun\s+prairie|waukesha|wausau|wauwatosa|west\s+allis|west\s+bend|whitefish\s+bay)\b/gi;
+
+    function stripCityAndTrivia(t) {
+      let s = (t || '').trim();
+      s = s.replace(KNOWN_WI_CITIES_GLOBAL, '');
+      s = s.replace(/\b(is the location of our headquarters?.*|in 1907,\s*our company.*|our company.*)\b/gi, '');
+      s = s.replace(/\s+/g, ' ').replace(/^[\s,–—\-:]+|[\s,–—\-:]+$/g, '').trim();
+      return s;
+    }
 
     function isBadTitleLine(t) {
       const trimmed = (t || '').trim();
@@ -461,9 +469,18 @@
       if (trimmed.includes(';') || (trimmed.match(/\./g) || []).length >= 2) return true;
       if (trimmed.length >= 60) return true;
       if (/\b(our\s+company|in\s+1907|location\s+of\s+our|headquarter|until\s+smooth|spreadable)\b/i.test(trimmed)) return true;
-      if (KNOWN_WI_CITIES.test(trimmed)) return true;
       if (!isFoodTitleKeyword(trimmed)) return true;
       return false;
+    }
+
+    function isCleanLineAboveIngredients(t) {
+      const trimmed = stripCityAndTrivia(t);
+      if (!trimmed || trimmed.length < 3 || trimmed.length >= 60) return false;
+      if (isJunkLine(trimmed) || isIngredientStartLine(trimmed) || isDirectionStartLine(trimmed)) return false;
+      if (/^[a-z]/.test(trimmed)) return false;
+      if (trimmed.includes(';') || (trimmed.match(/\./g) || []).length >= 1) return false;
+      if (/\b(yield|makes|prep|bake|freeze|submitted)\b/i.test(trimmed)) return false;
+      return true;
     }
 
     function cleanCookieRecipeParts(rawIngredients = [], rawDirections = []) {
@@ -1239,17 +1256,35 @@
     }
 
     function extractRecipeFromLines(lines, fallbackTitle) {
-      const candidateTitleLines = lines.filter(l => !isBadTitleLine(l.text));
+      // 1. Strip out city names & trivia from every line first
+      const cleanedLines = lines.map(l => ({
+        ...l,
+        cleanedText: stripCityAndTrivia(l.text)
+      })).filter(l => l.cleanedText.length >= 2);
 
-      let title = fallbackTitle;
+      // 2. Try matching strict food-keyword title lines by font size
+      const keywordCandidates = cleanedLines.filter(l => !isBadTitleLine(l.cleanedText));
+
+      let title = '';
       let titleSet = new Set();
 
-      if (candidateTitleLines.length > 0) {
-        const maxFont = Math.max(...candidateTitleLines.map(l => l.fontSize));
-        const titleLineObjs = candidateTitleLines.filter(l => l.fontSize >= maxFont - 1.5);
+      if (keywordCandidates.length > 0) {
+        const maxFont = Math.max(...keywordCandidates.map(l => l.fontSize));
+        const titleLineObjs = keywordCandidates.filter(l => l.fontSize >= maxFont - 1.5);
         const picked = titleLineObjs.slice(0, 2);
-        title = picked.map(l => l.text).join(' ');
+        title = picked.map(l => l.cleanedText).join(' ');
         titleSet = new Set(picked.map(l => l.text));
+      } else {
+        // 3. Fallback: pick the very first clean line appearing before ingredients
+        const firstIngIdx = cleanedLines.findIndex(l => isIngredientStartLine(l.cleanedText));
+        const searchSlice = firstIngIdx > 0 ? cleanedLines.slice(0, firstIngIdx) : cleanedLines.slice(0, 5);
+        const fallbackCandidate = searchSlice.find(l => isCleanLineAboveIngredients(l.cleanedText));
+        if (fallbackCandidate) {
+          title = fallbackCandidate.cleanedText;
+          titleSet = new Set([fallbackCandidate.text]);
+        } else {
+          title = fallbackTitle;
+        }
       }
 
       const rawIngredients = [];
@@ -1282,13 +1317,13 @@
         /(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(arr.map(l => l.text).join(' '));
 
       // 1. Try splitting by a second distinct title-sized header line
-      const validTitleCandidates = lineObjs.filter(l => !isBadTitleLine(l.text));
+      const validTitleCandidates = lineObjs.filter(l => !isBadTitleLine(stripCityAndTrivia(l.text)));
       if (validTitleCandidates.length >= 2) {
         const maxFont = Math.max(...validTitleCandidates.map(l => l.fontSize));
         const titleIndices = [];
         for (let i = 0; i < lineObjs.length; i++) {
           const obj = lineObjs[i];
-          if (!isBadTitleLine(obj.text) && obj.fontSize >= maxFont - 1.5) {
+          if (!isBadTitleLine(stripCityAndTrivia(obj.text)) && obj.fontSize >= maxFont - 1.5) {
             titleIndices.push(i);
           }
         }
