@@ -438,6 +438,24 @@
       return /^(\d|½|¼|¾|⅓|⅔|⅛|\b(one|two|three)\b|granulated\s+sugar|powdered\s+sugar|brown\s+sugar|confectioners|frosting|glaze|topping|filling|icing|dash\s+of|pinch\s+of)/i.test(t);
     }
 
+    function isJunkLine(t) {
+      return /^[\d\s\-–—|/]+$/.test(t) ||
+        /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
+        /^0?\s*freezes\s+well/i.test(t) ||
+        isCookieStopLine(t) ||
+        t.length < 3;
+    }
+
+    function isBadTitleLine(t) {
+      return isJunkLine(t) ||
+        isIngredientStartLine(t) ||
+        isDirectionStartLine(t) ||
+        /^[a-z]/.test(t) ||
+        t.includes(';') ||
+        (t.match(/\./g) || []).length >= 2 ||
+        t.length >= 70;
+    }
+
     function cleanCookieRecipeParts(rawIngredients = [], rawDirections = []) {
       const cleanIngs = [];
       const overflowDirs = [];
@@ -1211,19 +1229,7 @@
     }
 
     function extractRecipeFromLines(lines, fallbackTitle) {
-      const isJunkLine = (t) =>
-        /^[\d\s\-–—|/]+$/.test(t) ||
-        /^(page\s*\d+|cookie book|we energies|ingredients?|www\.we-energies)/i.test(t) ||
-        /^0?\s*freezes\s+well/i.test(t) ||
-        isCookieStopLine(t) ||
-        t.length < 3;
-
-      const candidateTitleLines = lines.filter(l =>
-        !isJunkLine(l.text) &&
-        !isIngredientStartLine(l.text) &&
-        !isDirectionStartLine(l.text) &&
-        l.text.length < 70
-      );
+      const candidateTitleLines = lines.filter(l => !isBadTitleLine(l.text));
 
       let title = fallbackTitle;
       let titleSet = new Set();
@@ -1259,6 +1265,44 @@
         ingredients: cleaned.ingredients,
         directions: cleaned.directions
       };
+    }
+
+    function splitPageIntoRecipeChunks(lineObjs, midY) {
+      const hasRecipeWords = (arr) =>
+        /(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(arr.map(l => l.text).join(' '));
+
+      // 1. Try splitting by a second distinct title-sized header line
+      const validTitleCandidates = lineObjs.filter(l => !isBadTitleLine(l.text));
+      if (validTitleCandidates.length >= 2) {
+        const maxFont = Math.max(...validTitleCandidates.map(l => l.fontSize));
+        const titleIndices = [];
+        for (let i = 0; i < lineObjs.length; i++) {
+          const obj = lineObjs[i];
+          if (!isBadTitleLine(obj.text) && obj.fontSize >= maxFont - 1.5) {
+            titleIndices.push(i);
+          }
+        }
+        // Look for a second title separated by at least 6 lines of content
+        for (let k = 1; k < titleIndices.length; k++) {
+          const splitIdx = titleIndices[k];
+          if (splitIdx - titleIndices[0] >= 6) {
+            const firstChunk = lineObjs.slice(0, splitIdx);
+            const secondChunk = lineObjs.slice(splitIdx);
+            if (firstChunk.length >= 5 && secondChunk.length >= 5 && hasRecipeWords(firstChunk) && hasRecipeWords(secondChunk)) {
+              return [firstChunk, secondChunk];
+            }
+          }
+        }
+      }
+
+      // 2. Fallback: split by Y-coordinate midpoint
+      const topLines = lineObjs.filter(l => l.y >= midY);
+      const bottomLines = lineObjs.filter(l => l.y < midY);
+      if (topLines.length >= 5 && bottomLines.length >= 5 && hasRecipeWords(topLines) && hasRecipeWords(bottomLines)) {
+        return [topLines, bottomLines];
+      }
+
+      return [lineObjs];
     }
 
     async function parseAndSaveCookiePdf(arrayBuffer, year, sourceUrl) {
@@ -1311,63 +1355,4 @@
           }
 
           const pageText = lineObjs.map(l => l.text).join('\n');
-          if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
-          if (lineObjs.length < 6) continue;
-
-          // Split page into top half (higher Y in PDF coords) and bottom half (lower Y)
-          const topLines = lineObjs.filter(l => l.y >= midY);
-          const bottomLines = lineObjs.filter(l => l.y < midY);
-
-          const hasRecipeWords = (arr) =>
-            /(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(arr.map(l => l.text).join(' '));
-
-          let chunks = [];
-          if (topLines.length >= 5 && bottomLines.length >= 5 && hasRecipeWords(topLines) && hasRecipeWords(bottomLines)) {
-            chunks = [topLines, bottomLines];
-          } else {
-            chunks = [lineObjs];
-          }
-
-          const image = await renderPageThumbnail(page);
-
-          for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
-            const rec = extractRecipeFromLines(chunks[cIdx], `Cookie Recipe (p. ${pageNum})`);
-            if (rec) {
-              await addDoc(cookieBooksColRef, {
-                title: rec.title,
-                year: String(year),
-                sourceUrl,
-                image,
-                ingredients: rec.ingredients,
-                directions: rec.directions.length ? rec.directions : [chunks[cIdx].map(l => l.text).join(' ')],
-                haveMade: false,
-                liked: false,
-                createdAtMs: Date.now()
-              });
-              savedCount++;
-            }
-          }
-        } catch (pageErr) {
-          console.warn(`Skipped page ${pageNum}:`, pageErr);
-        }
-      }
-
-      statusEl.textContent = `Done! Saved ${savedCount} recipes from the ${year} Cookie Book.`;
-      showToast(`Imported ${savedCount} recipes from ${year}!`);
-      document.getElementById('cookieYearFilter').value = String(year);
-      switchMode('cookies');
-    }
-
-    window.openSettings = () => {
-      document.getElementById('workerUrlInput').value = localStorage.getItem('recipeWorkerUrl') || '';
-      document.getElementById('settingsModal').classList.remove('hidden');
-    };
-    window.closeSettings = () => document.getElementById('settingsModal').classList.add('hidden');
-    window.saveSettings = () => {
-      localStorage.setItem('recipeWorkerUrl', document.getElementById('workerUrlInput').value.trim());
-      closeSettings();
-      showToast('Settings saved!');
-    };
-  </script>
-</body>
-</html>
+          if (!/(\bcup|\btbsp|\btsp
