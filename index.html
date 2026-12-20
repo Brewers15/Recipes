@@ -1355,4 +1355,50 @@
           }
 
           const pageText = lineObjs.map(l => l.text).join('\n');
-          if (!/(\bcup|\btbsp|\btsp
+          if (!/(\bcup|\btbsp|\btsp|\bounce|\boz\.|\bflour|\bsugar|\bbutter)/i.test(pageText)) continue;
+          if (lineObjs.length < 6) continue;
+
+          const chunks = splitPageIntoRecipeChunks(lineObjs, midY);
+          const image = await renderPageThumbnail(page);
+
+          for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+            const rec = extractRecipeFromLines(chunks[cIdx], `Cookie Recipe (p. ${pageNum})`);
+            if (rec) {
+              await addDoc(cookieBooksColRef, {
+                title: rec.title,
+                year: String(year),
+                sourceUrl,
+                image,
+                ingredients: rec.ingredients,
+                directions: rec.directions.length ? rec.directions : [chunks[cIdx].map(l => l.text).join(' ')],
+                haveMade: false,
+                liked: false,
+                createdAtMs: Date.now()
+              });
+              savedCount++;
+            }
+          }
+        } catch (pageErr) {
+          console.warn(`Skipped page ${pageNum}:`, pageErr);
+        }
+      }
+
+      statusEl.textContent = `Done! Saved ${savedCount} recipes from the ${year} Cookie Book.`;
+      showToast(`Imported ${savedCount} recipes from ${year}!`);
+      document.getElementById('cookieYearFilter').value = String(year);
+      switchMode('cookies');
+    }
+
+    window.openSettings = () => {
+      document.getElementById('workerUrlInput').value = localStorage.getItem('recipeWorkerUrl') || '';
+      document.getElementById('settingsModal').classList.remove('hidden');
+    };
+    window.closeSettings = () => document.getElementById('settingsModal').classList.add('hidden');
+    window.saveSettings = () => {
+      localStorage.setItem('recipeWorkerUrl', document.getElementById('workerUrlInput').value.trim());
+      closeSettings();
+      showToast('Settings saved!');
+    };
+  </script>
+</body>
+</html>
